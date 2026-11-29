@@ -77,20 +77,39 @@ public sealed class ToggleOnIconViewModelTests
     public void VectorAndStrokeOnIcon_SwitchesPathAndStrokeWithTheOnState()
     {
         var viewModel = new ToggleWidgetViewModel(
-            CreateConfig(initialOn: true, icon: "power", onIcon: "microphoneMuted"));
+            CreateConfig(initialOn: true, icon: "power", onIcon: "headphonesMuted"));
 
         Assert.True(viewModel.IsOn);
         Assert.True(viewModel.UsesOnIcon);
         Assert.Null(viewModel.DisplayIconGlyph);
-        Assert.Equal(IconCatalog.PathDataFor("microphoneMuted"), viewModel.DisplayIconPathData);
+        Assert.Equal(IconCatalog.PathDataFor("headphonesMuted"), viewModel.DisplayIconPathData);
         Assert.True(viewModel.DisplayIconStroke);
         Assert.Equal(IconCatalog.LineArtStrokeUnits, viewModel.DisplayIconStrokeUnits);
 
-        viewModel.ApplyConfig(CreateConfig(initialOn: false, icon: "power", onIcon: "microphoneMuted"));
+        viewModel.ApplyConfig(CreateConfig(initialOn: false, icon: "power", onIcon: "headphonesMuted"));
 
         Assert.False(viewModel.IsOn);
         Assert.False(viewModel.UsesOnIcon);
         Assert.Equal(IconCatalog.GlyphFor("power"), viewModel.DisplayIconGlyph);
+        Assert.Null(viewModel.DisplayIconPathData);
+        Assert.False(viewModel.DisplayIconStroke);
+        Assert.Equal(0, viewModel.DisplayIconStrokeUnits);
+    }
+
+    [Fact]
+    public void LegacyMicrophoneMutedOnIcon_ResolvesTheSolidMicrophoneOffGlyph()
+    {
+        // An existing config that stored the former line-art id keeps working and now renders the
+        // solid microphone-off glyph, matching the visible "Microphone off" picker entry.
+        var viewModel = new ToggleWidgetViewModel(
+            CreateConfig(initialOn: true, icon: "microphone", onIcon: "microphoneMuted"));
+
+        Assert.True(viewModel.IsOn);
+        Assert.True(viewModel.HasOnIcon);
+        Assert.True(viewModel.UsesOnIcon);
+        Assert.Equal("\uEC54", viewModel.DisplayIconGlyph);
+        Assert.Equal(IconCatalog.GlyphFor("microphoneOff"), viewModel.DisplayIconGlyph);
+        Assert.Equal(IconCatalog.GlyphFor("microphone"), viewModel.IconGlyph);
         Assert.Null(viewModel.DisplayIconPathData);
         Assert.False(viewModel.DisplayIconStroke);
         Assert.Equal(0, viewModel.DisplayIconStrokeUnits);

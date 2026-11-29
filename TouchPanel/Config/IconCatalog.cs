@@ -24,13 +24,20 @@ namespace TouchPanel.Config;
 /// The stroke pen width in the 24-unit viewbox for a stroked vector; <c>2</c> is ~8% of the icon box.
 /// Ignored for filled vectors and glyphs.
 /// </param>
+/// <param name="HiddenFromPicker">
+/// Whether the entry is a hidden compatibility alias. Aliases stay fully resolvable (existing
+/// <c>icon</c>/<c>labelIcon</c>/<c>onIcon</c> values keep rendering and pass validation) but are
+/// omitted from the icon pickers so the canonical id is the only visible tile. This is an explicit
+/// catalog flag rather than a string special-case, so any future alias is modelled the same way.
+/// </param>
 public sealed record IconOption(
     string Id,
     string Glyph,
     string DisplayName,
     string? PathData = null,
     bool Stroke = false,
-    double StrokeUnits = 0)
+    double StrokeUnits = 0,
+    bool HiddenFromPicker = false)
 {
     /// <summary>Gets a value indicating whether the entry has an MDL2 glyph to render.</summary>
     public bool HasGlyph => !string.IsNullOrEmpty(Glyph);
@@ -49,9 +56,10 @@ public sealed record IconOption(
 /// The bundled, flat icon catalog (RF-043/M2-RF-435). It is an implementer-chosen fixed set of
 /// built-in glyphs shipped with the application; external icon packs (RF-084) are out of scope.
 /// Ids are stable persisted identifiers, so entries must be added, never renamed. The catalog also
-/// carries ten monochrome brand icons as verbatim simple-icons (CC0 1.0) vector paths and a small
-/// line-art group (headphones/microphone variants) drawn as stroked 24x24 paths; those ids are
-/// pack-independent because no icon pack overrides them.
+/// carries ten monochrome brand icons as verbatim simple-icons (CC0 1.0) vector paths, a small
+/// line-art group (headphones variants) drawn as stroked 24x24 paths, and hidden compatibility
+/// aliases; those ids are pack-independent because no icon pack overrides them. Picker UIs list
+/// <see cref="PickerEntries"/> (the catalog minus hidden aliases), never <see cref="BuiltIn"/>.
 /// </summary>
 public static partial class IconCatalog
 {
@@ -110,7 +118,17 @@ public static partial class IconCatalog
         .. CreateBrandIcons(),
         .. CreateActionIcons(),
         .. CreateLineArtIcons(),
+        .. CreateCompatibilityAliases(),
     ];
+
+    /// <summary>
+    /// The catalog entries shown in the icon pickers: <see cref="BuiltIn"/> minus
+    /// <see cref="IconOption.HiddenFromPicker"/> compatibility aliases. Contains exactly one tile per
+    /// visible icon (for the microphone pair that is the canonical "Microphone off" entry), while every
+    /// hidden alias still resolves through <see cref="TryGet"/> for existing configurations.
+    /// </summary>
+    public static IReadOnlyList<IconOption> PickerEntries { get; } =
+        [.. BuiltIn.Where(option => !option.HiddenFromPicker)];
 
     /// <summary>Looks up a catalog entry by its persisted id.</summary>
     /// <param name="id">The catalog id, or <see langword="null"/> when no icon is configured.</param>

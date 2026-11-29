@@ -56,7 +56,6 @@ public sealed class ExpandedIconCatalogTests
     [
         "headphones",
         "headphonesMuted",
-        "microphoneMuted",
     ];
 
     private static readonly string[] BrandIds =
@@ -68,7 +67,8 @@ public sealed class ExpandedIconCatalogTests
     [Fact]
     public void Catalog_AppendsTheActionGroupAndLineArtAfterTheExistingEntries()
     {
-        // 45 original glyphs + 10 brand vectors + 35 action glyphs + 3 line-art vectors.
+        // 45 original glyphs + 10 brand vectors + 35 action glyphs + 2 line-art vectors
+        // + 1 hidden microphone alias (glyph) = 93.
         Assert.Equal(93, IconCatalog.BuiltIn.Count);
         Assert.InRange(IconCatalog.BuiltIn.Count, 1, 96);
 
@@ -77,16 +77,60 @@ public sealed class ExpandedIconCatalogTests
         Assert.Equal("power", IconCatalog.BuiltIn[0].Id);
         Assert.Equal(BrandIds, IconCatalog.BuiltIn.Skip(45).Take(10).Select(option => option.Id));
 
-        // New groups follow, glyphs first and line art last.
+        // New groups follow, glyphs first, line art next, hidden compatibility aliases last.
         Assert.Equal(
             ActionGlyphs.Select(entry => entry.Id),
             IconCatalog.BuiltIn.Skip(55).Take(ActionGlyphs.Length).Select(option => option.Id));
         Assert.Equal(
             LineArtIds,
-            IconCatalog.BuiltIn.Skip(IconCatalog.BuiltIn.Count - LineArtIds.Length).Select(option => option.Id));
+            IconCatalog.BuiltIn.Skip(90).Take(LineArtIds.Length).Select(option => option.Id));
+        Assert.Equal("microphoneMuted", IconCatalog.BuiltIn[^1].Id);
 
-        Assert.Equal(80, IconCatalog.BuiltIn.Count(option => option.HasGlyph));
-        Assert.Equal(13, IconCatalog.BuiltIn.Count(option => option.IsVector));
+        Assert.Equal(81, IconCatalog.BuiltIn.Count(option => option.HasGlyph));
+        Assert.Equal(12, IconCatalog.BuiltIn.Count(option => option.IsVector));
+    }
+
+    [Fact]
+    public void MicrophoneMuted_IsAHiddenAliasForTheSolidMicrophoneOffGlyph()
+    {
+        // The canonical muted microphone is the visible "Microphone off" tile.
+        Assert.True(IconCatalog.TryGet("microphoneOff", out var canonical));
+        Assert.Equal("\uEC54", canonical.Glyph);
+        Assert.False(canonical.HiddenFromPicker);
+
+        // The legacy id resolves to exactly the same solid glyph but is flagged as a hidden alias.
+        Assert.True(IconCatalog.TryGet("microphoneMuted", out var alias));
+        Assert.Equal("\uEC54", alias.Glyph);
+        Assert.Equal(canonical.Glyph, alias.Glyph);
+        Assert.True(alias.HiddenFromPicker);
+        Assert.True(alias.HasGlyph);
+        Assert.False(alias.IsVector);
+        Assert.Null(alias.PathData);
+        Assert.False(alias.Stroke);
+
+        // The picker lists the canonical entry once and never the alias.
+        Assert.Contains(IconCatalog.PickerEntries, option => option.Id == "microphoneOff");
+        Assert.DoesNotContain(IconCatalog.PickerEntries, option => option.Id == "microphoneMuted");
+        Assert.Equal(
+            IconCatalog.BuiltIn.Count(option => !option.HiddenFromPicker),
+            IconCatalog.PickerEntries.Count);
+        Assert.Equal(IconCatalog.BuiltIn.Count - 1, IconCatalog.PickerEntries.Count);
+    }
+
+    [Fact]
+    public void NoStrokedMicrophoneEntryRemains_AndTheHeadphonesPairStaysStroke()
+    {
+        Assert.DoesNotContain(
+            IconCatalog.BuiltIn,
+            option => option.IsVector && option.Id.Contains("microphone", StringComparison.OrdinalIgnoreCase));
+
+        foreach (var id in LineArtIds)
+        {
+            Assert.True(WidgetIconResolver.TryResolve(IconPackIds.Default, id, out var visual));
+            Assert.True(visual.IsVector);
+            Assert.True(visual.Stroke);
+            Assert.Equal(IconCatalog.LineArtStrokeUnits, visual.StrokeUnits);
+        }
     }
 
     [Fact]
@@ -195,6 +239,17 @@ public sealed class ExpandedIconCatalogTests
                 Assert.True(visual.IsVector);
                 Assert.False(IconPackCatalog.TryGetGlyph(pack, id, out _));
             }
+        }
+
+        // The hidden microphone alias resolves to the same solid glyph in every pack (no pack
+        // override targets it), so an existing microphoneMuted config keeps rendering.
+        foreach (var pack in packs)
+        {
+            Assert.True(WidgetIconResolver.TryResolve(pack, "microphoneMuted", out var visual), $"Pack '{pack}' did not resolve 'microphoneMuted'.");
+            Assert.Equal("\uEC54", visual.Glyph);
+            Assert.Null(visual.PathData);
+            Assert.False(visual.Stroke);
+            Assert.Equal("\uEC54", IconPackCatalog.GlyphFor(pack, "microphoneMuted"));
         }
     }
 

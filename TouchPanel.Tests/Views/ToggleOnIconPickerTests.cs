@@ -51,11 +51,12 @@ public sealed class ToggleOnIconPickerTests
         Assert.Equal(Visibility.Collapsed, result.GaugeVisibility);
         Assert.False(result.GaugeSupports, "Only the Toggle has an on state.");
 
-        // "None" plus every catalog entry, including glyphs and the vector/line-art groups.
-        Assert.Equal(IconCatalog.BuiltIn.Count + 1, result.Options.Length);
+        // "None" plus every visible catalog entry, including glyphs and the vector/line-art groups.
+        Assert.Equal(IconCatalog.PickerEntries.Count + 1, result.Options.Length);
         Assert.Equal(string.Empty, result.Options[0]);
         Assert.Contains("star", result.Options);
-        Assert.Contains("microphoneMuted", result.Options);
+        Assert.Contains("microphoneOff", result.Options);
+        Assert.DoesNotContain("microphoneMuted", result.Options);
         Assert.Contains("steam", result.Options);
         Assert.True(result.HeaderHeight >= 40, $"The picker header must be at least 40 DIP; was {result.HeaderHeight}.");
     }
@@ -79,7 +80,7 @@ public sealed class ToggleOnIconPickerTests
             context.Host.UpdateLayout();
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
 
-            var muted = editor.Flyout.IconOptions.Single(option => option.Id == "microphoneMuted");
+            var muted = editor.Flyout.IconOptions.Single(option => option.Id == "microphoneOff");
             editor.Flyout.SelectIconCommand.Execute(muted);
             context.Host.UpdateLayout();
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
@@ -91,6 +92,7 @@ public sealed class ToggleOnIconPickerTests
                 Picker = picker.SelectedItem?.Id,
                 toggleViewModel.HasOnIcon,
                 toggleViewModel.UsesOnIcon,
+                toggleViewModel.DisplayIconGlyph,
                 toggleViewModel.DisplayIconPathData,
                 toggleViewModel.DisplayIconStroke,
                 context.Service.CanUndo,
@@ -119,13 +121,14 @@ public sealed class ToggleOnIconPickerTests
             };
         });
 
-        Assert.Equal("microphoneMuted", result.Applied.Config);
-        Assert.Equal("microphoneMuted", result.Applied.Selected);
-        Assert.Equal("microphoneMuted", result.Applied.Picker);
+        Assert.Equal("microphoneOff", result.Applied.Config);
+        Assert.Equal("microphoneOff", result.Applied.Selected);
+        Assert.Equal("microphoneOff", result.Applied.Picker);
         Assert.True(result.Applied.HasOnIcon);
         Assert.True(result.Applied.UsesOnIcon);
-        Assert.Equal(IconCatalog.PathDataFor("microphoneMuted"), result.Applied.DisplayIconPathData);
-        Assert.True(result.Applied.DisplayIconStroke);
+        Assert.Equal(IconCatalog.GlyphFor("microphoneOff"), result.Applied.DisplayIconGlyph);
+        Assert.Null(result.Applied.DisplayIconPathData);
+        Assert.False(result.Applied.DisplayIconStroke);
         Assert.True(result.Applied.CanUndo, "Selecting an on icon must be an undoable edit.");
 
         Assert.Null(result.Cleared.Config);

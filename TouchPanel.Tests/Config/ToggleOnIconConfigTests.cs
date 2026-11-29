@@ -56,6 +56,33 @@ public sealed class ToggleOnIconConfigTests
     }
 
     [Fact]
+    public void CanonicalMicrophoneOffOnIcon_RoundTripsAndPersistsAsConfigured()
+    {
+        var config = CreateConfig(new ToggleWidgetConfig
+        {
+            Id = "toggle-1",
+            X = 0,
+            Y = 0,
+            Width = 100,
+            Height = 50,
+            Label = "Mic",
+            Icon = "microphone",
+            OnIcon = "microphoneOff",
+            Action = new MuteActionConfig(),
+        });
+
+        var json = JsonSerializer.Serialize(config, ConfigJson.Options);
+        Assert.Contains("\"onIcon\": \"microphoneOff\"", json);
+
+        var restored = JsonSerializer.Deserialize<PanelConfig>(json, ConfigJson.Options)!;
+        var toggle = Assert.IsType<ToggleWidgetConfig>(restored.Pages[0].Widgets[0]);
+
+        Assert.Equal("microphoneOff", toggle.OnIcon);
+        Assert.Equal("microphone", toggle.Icon);
+        Assert.Equal("\uEC54", IconCatalog.GlyphFor(toggle.OnIcon));
+    }
+
+    [Fact]
     public void OlderJsonWithoutOnIcon_LoadsWithNullOnIcon()
     {
         const string json = """
@@ -91,6 +118,7 @@ public sealed class ToggleOnIconConfigTests
 
     [Theory]
     [InlineData("star")]
+    [InlineData("microphoneOff")]
     [InlineData("microphoneMuted")]
     [InlineData("steam")]
     public void Validation_PreservesKnownGlyphAndVectorOnIcons(string onIcon)

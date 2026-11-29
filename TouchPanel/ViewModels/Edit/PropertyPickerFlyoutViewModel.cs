@@ -155,7 +155,7 @@ public sealed class PropertyPickerFlyoutViewModel : INotifyPropertyChanged
         _ => string.Empty,
     };
 
-    /// <summary>Gets the icons offered by the icon flyout (none plus the whole built-in catalog).</summary>
+    /// <summary>Gets the icons offered by the icon flyout (none plus the visible built-in catalog).</summary>
     public IReadOnlyList<IconOption> IconOptions
     {
         get => _iconOptions;

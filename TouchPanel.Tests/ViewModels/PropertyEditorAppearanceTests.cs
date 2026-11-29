@@ -29,10 +29,83 @@ public sealed class PropertyEditorAppearanceTests
         var editor = EditorFor(Label("l1"));
 
         Assert.True(editor.SupportsAppearance);
-        Assert.Equal(IconCatalog.BuiltIn.Count + 1, editor.IconOptions.Count);
+        Assert.Equal(IconCatalog.PickerEntries.Count + 1, editor.IconOptions.Count);
         Assert.Equal(string.Empty, editor.IconOptions[0].Id);
         Assert.Equal("(none)", editor.IconOptions[0].DisplayName);
         Assert.Equal(string.Empty, editor.SelectedIcon.Id);
+    }
+
+    [Fact]
+    public void Editor_PickerOffersExactlyOneMutedMicrophoneTileAndHidesTheLegacyAlias()
+    {
+        var editor = EditorFor(Label("l1"));
+
+        // The visible picker lists the canonical entry once; the compatibility alias never appears in
+        // the icon, label-icon, or on-icon lists.
+        Assert.Single(editor.IconOptions, option => option.Glyph == "\uEC54");
+        Assert.Equal("microphoneOff", editor.IconOptions.Single(option => option.Glyph == "\uEC54").Id);
+        Assert.DoesNotContain(editor.IconOptions, option => option.Id == "microphoneMuted");
+        Assert.DoesNotContain(editor.LabelIconOptions, option => option.Id == "microphoneMuted");
+        Assert.DoesNotContain(editor.OnIconOptions, option => option.Id == "microphoneMuted");
+        Assert.Contains(editor.IconOptions, option => option.Id == "microphoneOff");
+    }
+
+    [Fact]
+    public async Task LegacyMicrophoneMutedIconAndLabelIcon_StillResolveRenderAndPersist()
+    {
+        var context = CreateContext(new GaugeWidgetConfig
+        {
+            Id = "g1",
+            X = 0,
+            Y = 0,
+            Width = 240,
+            Height = 180,
+            Sensor = "cpu.total",
+            Minimum = 0,
+            Maximum = 100,
+            Icon = "microphoneMuted",
+            LabelIcon = "microphoneMuted",
+        });
+        context.EnterSelect();
+        var editor = context.Editor;
+        var widget = context.Widgets[0];
+
+        // The stored alias is accepted and rendered as the solid microphone-off glyph.
+        Assert.Equal("microphoneMuted", editor.SelectedIcon.Id);
+        Assert.Equal("\uEC54", editor.SelectedIcon.Glyph);
+        Assert.Equal("microphoneMuted", editor.SelectedLabelIcon.Id);
+        Assert.Equal(IconCatalog.GlyphFor("microphoneOff"), widget.IconGlyph);
+        Assert.Equal(IconCatalog.GlyphFor("microphoneOff"), widget.LabelIconGlyph);
+
+        // Force the single-writer save with an unrelated edit; the alias ids must survive untouched.
+        editor.LabelText = "Mic 2";
+        var result = await context.Service.ExitAsync();
+
+        Assert.True(result.Succeeded);
+        var saved = Assert.IsType<GaugeWidgetConfig>(context.Store.LastSavedConfig!.Pages[0].Widgets[0]);
+        Assert.Equal("microphoneMuted", saved.Icon);
+        Assert.Equal("microphoneMuted", saved.LabelIcon);
+    }
+
+    [Fact]
+    public async Task LegacyMicrophoneMutedOnIcon_StillResolvesAndPersists()
+    {
+        var toggle = Toggle("toggle-1", initialOn: true);
+        toggle.OnIcon = "microphoneMuted";
+        var context = CreateContext(toggle);
+        context.EnterSelect();
+        var editor = context.Editor;
+
+        Assert.Equal("microphoneMuted", editor.SelectedOnIcon.Id);
+        Assert.Equal("\uEC54", editor.SelectedOnIcon.Glyph);
+        Assert.Equal("microphoneMuted", ((ToggleWidgetConfig)editor.Config).OnIcon);
+
+        editor.LabelText = "Mic 2";
+        var result = await context.Service.ExitAsync();
+
+        Assert.True(result.Succeeded);
+        var saved = Assert.IsType<ToggleWidgetConfig>(context.Store.LastSavedConfig!.Pages[0].Widgets[0]);
+        Assert.Equal("microphoneMuted", saved.OnIcon);
     }
 
     [Fact]

@@ -62,7 +62,7 @@ public sealed class InlineIconPickerTests
         Assert.True(result.IsOpen);
         Assert.Equal(PropertyPickerKind.Icon, result.Kind);
         Assert.Equal(PropertyPickerTarget.Icon, result.Target);
-        Assert.Equal(IconCatalog.BuiltIn.Count + 1, result.Count);
+        Assert.Equal(IconCatalog.PickerEntries.Count + 1, result.Count);
         Assert.False(result.Closed, "Tapping the same icon field again must close the flyout.");
     }
 
@@ -104,13 +104,14 @@ public sealed class InlineIconPickerTests
             };
         });
 
-        Assert.Equal(IconCatalog.BuiltIn.Count + 1, result.Count);
+        Assert.Equal(IconCatalog.PickerEntries.Count + 1, result.Count);
         Assert.Equal(string.Empty, result.Ids[0]);
-        Assert.All(IconCatalog.BuiltIn, option => Assert.Contains(option.Id, result.Ids));
+        Assert.All(IconCatalog.PickerEntries, option => Assert.Contains(option.Id, result.Ids));
         Assert.Contains("steam", result.Ids);
         Assert.Contains("vscode", result.Ids);
         Assert.Contains("headphones", result.Ids);
-        Assert.Contains("microphoneMuted", result.Ids);
+        Assert.Contains("microphoneOff", result.Ids);
+        Assert.DoesNotContain("microphoneMuted", result.Ids);
         Assert.True(result.StarMarked, "The current entry must carry the accent selection border.");
         Assert.True(result.PowerUnmarked);
         Assert.True(result.NoneUnmarked);
@@ -218,19 +219,20 @@ public sealed class InlineIconPickerTests
             toggle.Editor.Flyout.OpenIcon(PropertyPickerTarget.OnIcon);
             var onIcons = toggle.Editor.Flyout.IconOptions.Select(option => option.Id).ToArray();
             toggle.Editor.Flyout.SelectIconCommand.Execute(
-                toggle.Editor.Flyout.IconOptions.First(option => option.Id == "microphoneMuted"));
+                toggle.Editor.Flyout.IconOptions.First(option => option.Id == "microphoneOff"));
             var on = (Config: ((ToggleWidgetConfig)toggle.Editor.Config).OnIcon, toggle.Editor.Flyout.IsOpen);
 
             return new { labelIcons, label, onIcons, on };
         });
 
-        Assert.Equal(IconCatalog.BuiltIn.Count + 1, result.labelIcons.Length);
+        Assert.Equal(IconCatalog.PickerEntries.Count + 1, result.labelIcons.Length);
         Assert.Contains("download", result.labelIcons);
         Assert.Equal("download", result.label.Config);
         Assert.False(result.label.IsOpen);
-        Assert.Equal(IconCatalog.BuiltIn.Count + 1, result.onIcons.Length);
-        Assert.Contains("microphoneMuted", result.onIcons);
-        Assert.Equal("microphoneMuted", result.on.Config);
+        Assert.Equal(IconCatalog.PickerEntries.Count + 1, result.onIcons.Length);
+        Assert.Contains("microphoneOff", result.onIcons);
+        Assert.DoesNotContain("microphoneMuted", result.onIcons);
+        Assert.Equal("microphoneOff", result.on.Config);
         Assert.False(result.on.IsOpen);
     }
 

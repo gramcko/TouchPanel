@@ -198,12 +198,14 @@ public sealed class PropertyEditorViewModel : INotifyPropertyChanged, INumericFi
         };
 
         // RF-043/M2-RF-435/M2-RF-436: appearance overrides seed from the widget config; null means
-        // "use the theme default" and is shown as an empty field.
-        var iconOptions = new List<IconOption>(IconCatalog.BuiltIn.Count + 1) { NoneIcon };
-        iconOptions.AddRange(IconCatalog.BuiltIn);
+        // "use the theme default" and is shown as an empty field. Pickers use the visible catalog
+        // (PickerEntries), so hidden compatibility aliases (for example microphoneMuted) keep
+        // resolving for existing configs without offering a duplicate tile.
+        var iconOptions = new List<IconOption>(IconCatalog.PickerEntries.Count + 1) { NoneIcon };
+        iconOptions.AddRange(IconCatalog.PickerEntries);
         IconOptions = iconOptions;
 
-        // The label-icon picker offers exactly the same "none + built-in catalog" entries; an
+        // The label-icon picker offers exactly the same "none + visible built-in catalog" entries; an
         // unknown configured id shows as "none" (validation clears it on load).
         LabelIconOptions = iconOptions;
         _selectedIcon = IconCatalog.TryGet(config.Icon, out var icon) ? icon : NoneIcon;

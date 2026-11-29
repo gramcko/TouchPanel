@@ -82,7 +82,7 @@ public sealed class ToggleOnIconTemplateTests
 
         var result = await sta.InvokeAsync(() =>
         {
-            var viewModel = CreateViewModel(initialOn: true, icon: "power", onIcon: "microphoneMuted");
+            var viewModel = CreateViewModel(initialOn: true, icon: "power", onIcon: "headphonesMuted");
             var presenter = Realize(viewModel);
             var stroked = Assert.IsType<Path>(presenter.FindName("StrokePath"));
             var filled = Assert.IsType<Path>(presenter.FindName("VectorPath"));
@@ -104,6 +104,40 @@ public sealed class ToggleOnIconTemplateTests
         Assert.Equal(Visibility.Visible, result.StrokeVisibility);
         Assert.True(result.HasGeometry);
         Assert.Equal(result.Background, result.StrokeBrush);
+    }
+
+    [Fact]
+    public async Task Template_OnStateWithTheLegacyMicrophoneMutedAlias_RendersTheSolidMicrophoneOffGlyph()
+    {
+        using var sta = new StaThread();
+
+        var result = await sta.InvokeAsync(() =>
+        {
+            // Existing configs may still store the old line-art id; it must render the solid glyph
+            // now, exactly like the visible "Microphone off" entry.
+            var viewModel = CreateViewModel(initialOn: true, icon: "microphone", onIcon: "microphoneMuted");
+            var presenter = Realize(viewModel);
+            var stroked = Assert.IsType<Path>(presenter.FindName("StrokePath"));
+            var filled = Assert.IsType<Path>(presenter.FindName("VectorPath"));
+            var glyph = Assert.IsType<TextBlock>(presenter.FindName("GlyphText"));
+
+            return new
+            {
+                GlyphText = glyph.Text,
+                GlyphVisibility = glyph.Visibility,
+                FilledVisibility = filled.Visibility,
+                StrokeVisibility = stroked.Visibility,
+                Foreground = (presenter.Foreground as SolidColorBrush)?.Color,
+                Background = ThemeColor(BackgroundKey),
+            };
+        });
+
+        Assert.Equal("\uEC54", result.GlyphText);
+        Assert.Equal(IconCatalog.GlyphFor("microphoneOff"), result.GlyphText);
+        Assert.Equal(Visibility.Visible, result.GlyphVisibility);
+        Assert.Equal(Visibility.Collapsed, result.FilledVisibility);
+        Assert.Equal(Visibility.Collapsed, result.StrokeVisibility);
+        Assert.Equal(result.Background, result.Foreground);
     }
 
     [Fact]
