@@ -1106,6 +1106,12 @@ public sealed class EditOverlayTests
                 host.UpdateLayout();
                 overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
 
+                // The entrance animations (sheet and panel) are user-requested; let them settle so
+                // the layout checks observe the resting geometry rather than a mid-transition frame.
+                PumpMenuTransition(host, () => !sheet.HasAnimatedProperties && !propertyPanel.HasAnimatedProperties);
+                host.UpdateLayout();
+                overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
+
                 var panelRect = new Rect(0, 0, width, height);
                 var toggleBounds = BoundsWithin(toggle, overlay);
                 var toolbarBounds = BoundsWithin(toolbar, overlay);
@@ -1425,6 +1431,13 @@ public sealed class EditOverlayTests
 
             var toolbar = Assert.IsType<Border>(overlay.FindName("EditToolbar"));
             var tab = Assert.IsType<Button>(overlay.FindName("ToggleEditMenuButton"));
+
+            // Let the user-requested sheet entrance settle: the close-transition samples below are
+            // about the menu height/opacity, not the entry slide.
+            var sheet = Assert.IsType<StackPanel>(overlay.FindName("EditSheet"));
+            PumpMenuTransition(host, () => !sheet.HasAnimatedProperties);
+            host.UpdateLayout();
+
             var expandedHeight = toolbar.ActualHeight;
             var expandedTabBottom = BoundsWithin(tab, overlay).Bottom;
 
@@ -1866,6 +1879,11 @@ public sealed class EditOverlayTests
                 host.Arrange(new Rect(0, 0, width, height));
                 host.UpdateLayout();
                 overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
+
+                // The user-requested entrance animations must settle before geometry is measured.
+                var sheet = Assert.IsType<StackPanel>(overlay.FindName("EditSheet"));
+                PumpMenuTransition(host, () => !sheet.HasAnimatedProperties && !propertyPanel.HasAnimatedProperties);
+                host.UpdateLayout();
 
                 var panelRect = new Rect(0, 0, width, height);
                 var toolbarBounds = BoundsWithin(toolbar, overlay);

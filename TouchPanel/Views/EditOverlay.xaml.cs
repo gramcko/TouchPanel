@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using TouchPanel.ViewModels;
 using TouchPanel.ViewModels.Edit;
@@ -26,10 +27,30 @@ public partial class EditOverlay : UserControl
     /// <summary>Transition length for expanding the edit menu (user-requested animation).</summary>
     private static readonly Duration MenuOpenDuration = new(TimeSpan.FromMilliseconds(200));
 
+    /// <summary>Transition length for the bottom sheet's entrance when edit mode turns on.</summary>
+    private static readonly Duration EditSheetEntranceDuration = new(TimeSpan.FromMilliseconds(220));
+
+    /// <summary>Transition length for the property panel's entrance from the right.</summary>
+    private static readonly Duration PropertyPanelEntranceDuration = new(TimeSpan.FromMilliseconds(200));
+
+    /// <summary>Extra travel below the bottom edge so the sheet starts fully out of sight (DIPs).</summary>
+    private const double EditSheetSlideMargin = 100;
+
+    /// <summary>Panel width assumed when the property panel has not been measured yet (DIPs).</summary>
+    private const double PropertyPanelFallbackWidth = 300;
+
+    /// <summary>Extra travel past the right edge so the panel starts fully out of sight (DIPs).</summary>
+    private const double PropertyPanelSlideMargin = 24;
+
     private EditModeService? _menuService;
     private double _expandedMenuHeight;
     private int _menuAnimationGeneration;
+    private int _sheetAnimationGeneration;
+    private int _propertyPanelAnimationGeneration;
     private bool _wasInEditMode;
+    private bool _propertyPanelVisible;
+    private bool _suppressNextPropertyPanelEntrance;
+    private WidgetViewModelBase? _lastSelectedWidget;
 
     /// <summary>Initializes a new instance of the <see cref="EditOverlay"/> class.</summary>
     public EditOverlay()
@@ -160,9 +181,11 @@ public partial class EditOverlay : UserControl
     private void OnToggleEditMenuClick(object sender, RoutedEventArgs e) => Service?.ToggleEditMenu();
 
     /// <summary>
-    /// Re-binds the toolbar transition to the current service instance. A page rebuild replaces the
-    /// service, so the previous handler is always detached first (no leaked subscriptions); the new
-    /// instance's state is applied instantly, because a replacement already starts expanded.
+    /// Re-binds the overlay's state transitions to the current service instance. A page rebuild
+    /// replaces the service, so the previous handler is always detached first (no leaked
+    /// subscriptions). The replacement is applied instantly — no entrance animation — because a new
+    /// service is already created for the re-entered session, and animating on the binding would
+    /// play the sheet entrance a second time; the next real IsEditMode transition animates once.
     /// </summary>
     /// <param name="sender">The overlay.</param>
     /// <param name="e">The old and new data context.</param>
@@ -181,13 +204,19 @@ public partial class EditOverlay : UserControl
         }
 
         _wasInEditMode = _menuService?.IsEditMode == true;
+        _propertyPanelVisible = _menuService?.HasPropertyEditor == true;
+        _lastSelectedWidget = _menuService?.SelectedWidget;
+        _suppressNextPropertyPanelEntrance = false;
+        StopEditSheetAnimation();
+        StopPropertyPanelAnimation();
         ApplyMenuState(animate: false);
     }
 
     /// <summary>
-    /// Follows the service's toolbar state. Only a user toggle during an active edit session
-    /// animates; entering/leaving edit mode (which always resets the toolbar to expanded) applies
-    /// the state immediately so a re-entry never flashes a transition.
+    /// Follows the service state. The toolbar open/close transition runs only for a user toggle
+    /// during an active session; entering edit mode slides the bottom sheet up once, and the
+    /// property panel slides in once when an editor goes from closed to open. Selection switches and
+    /// data-context replacements never replay an entrance.
     /// </summary>
     /// <param name="sender">The bound service.</param>
     /// <param name="e">The changed property.</param>
@@ -200,8 +229,40 @@ public partial class EditOverlay : UserControl
 
         if (e.PropertyName == nameof(EditModeService.IsEditMode))
         {
-            _wasInEditMode = _menuService?.IsEditMode == true;
+            var isEditMode = _menuService?.IsEditMode == true;
+            var wasInEditMode = _wasInEditMode;
+            _wasInEditMode = isEditMode;
+
             ApplyMenuState(animate: false);
+
+            if (isEditMode)
+            {
+                if (!wasInEditMode)
+                {
+                    AnimateEditSheetEntrance();
+                }
+            }
+            else
+            {
+                // Leaving edit mode collapses the whole overlay through its binding, so an exit
+                // transition would be invisible; the sheet and panel are reset instantly instead.
+                StopEditSheetAnimation();
+                StopPropertyPanelAnimation();
+                _suppressNextPropertyPanelEntrance = false;
+            }
+
+            return;
+        }
+
+        if (e.PropertyName == nameof(EditModeService.SelectedWidget))
+        {
+            _lastSelectedWidget = _menuService?.SelectedWidget;
+            return;
+        }
+
+        if (e.PropertyName == nameof(EditModeService.HasPropertyEditor))
+        {
+            ApplyPropertyPanelState();
             return;
         }
 
@@ -448,6 +509,254 @@ public partial class EditOverlay : UserControl
     /// <summary>Creates the shared ease-out cubic curve used by both transitions.</summary>
     /// <returns>A new easing function instance (timelines must not share one).</returns>
     private static CubicEase CreateMenuEasing() => new() { EasingMode = EasingMode.EaseOut };
+
+    /// <summary>
+    /// Slides the bottom edit sheet up from below the panel edge and fades it in (user-requested
+    /// entrance). Only the render transform and opacity are animated, so the widget layer, the page,
+    /// and the sheet's layout are untouched; the transform is cleared when the animation completes
+    /// so the sheet always settles at Y=0/opacity 1.
+    /// </summary>
+    private void AnimateEditSheetEntrance()
+    {
+        StopEditSheetAnimation();
+        var generation = _sheetAnimationGeneration;
+        var startY = MeasureEditSheetHeight() + EditSheetSlideMargin;
+
+        // Seed the base values so the first frame and the immediate post-state reads both show the
+        // start of the motion; the animations below drive them back to rest.
+        EditSheetTranslate.Y = startY;
+        EditSheet.Opacity = 0;
+
+        var slide = new DoubleAnimation
+        {
+            From = startY,
+            To = 0,
+            Duration = EditSheetEntranceDuration,
+            EasingFunction = CreateMenuEasing(),
+        };
+        slide.Completed += (_, _) => CompleteEditSheetEntrance(generation);
+
+        EditSheetTranslate.BeginAnimation(TranslateTransform.YProperty, slide, HandoffBehavior.SnapshotAndReplace);
+        EditSheet.BeginAnimation(
+            UIElement.OpacityProperty,
+            new DoubleAnimation
+            {
+                From = 0,
+                To = 1,
+                Duration = EditSheetEntranceDuration,
+                EasingFunction = CreateMenuEasing(),
+            },
+            HandoffBehavior.SnapshotAndReplace);
+    }
+
+    /// <summary>
+    /// Cancels the sheet entrance (if any) and restores the resting transform/opacity. Called on
+    /// exit, data-context replacement, and before a new entrance so rapid toggles converge without
+    /// residual values.
+    /// </summary>
+    private void StopEditSheetAnimation()
+    {
+        _sheetAnimationGeneration++;
+        EditSheetTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        EditSheet.BeginAnimation(UIElement.OpacityProperty, null);
+        EditSheetTranslate.Y = 0;
+        EditSheet.Opacity = 1;
+    }
+
+    /// <summary>
+    /// Finishes the sheet entrance once, unless a newer transition or an exit invalidated it.
+    /// Detaching the animations and resetting the base values leaves no animated properties behind.
+    /// </summary>
+    /// <param name="generation">The transition generation this completion belongs to.</param>
+    private void CompleteEditSheetEntrance(int generation)
+    {
+        if (generation != _sheetAnimationGeneration || _menuService?.IsEditMode != true)
+        {
+            return;
+        }
+
+        EditSheetTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        EditSheet.BeginAnimation(UIElement.OpacityProperty, null);
+        EditSheetTranslate.Y = 0;
+        EditSheet.Opacity = 1;
+    }
+
+    /// <summary>
+    /// Measures the sheet's current natural height so the entrance start is hidden just below the
+    /// bottom edge. Falls back to the last laid-out height, then to zero (the margin alone) when the
+    /// sheet has not been measured yet.
+    /// </summary>
+    /// <returns>The sheet height in DIPs, or zero when it is not measurable.</returns>
+    private double MeasureEditSheetHeight()
+    {
+        var width = EditSheet.ActualWidth;
+        if (!(width > 0) || !double.IsFinite(width))
+        {
+            width = ActualWidth;
+        }
+
+        if (!(width > 0) || !double.IsFinite(width))
+        {
+            width = OverlayRoot.ActualWidth;
+        }
+
+        var available = width > 0 && double.IsFinite(width)
+            ? width - EditSheet.Margin.Left - EditSheet.Margin.Right
+            : double.PositiveInfinity;
+        if (!(available > 0))
+        {
+            available = double.PositiveInfinity;
+        }
+
+        EditSheet.Measure(new Size(available, double.PositiveInfinity));
+        var measured = EditSheet.DesiredSize.Height;
+        if (measured > 0 && double.IsFinite(measured))
+        {
+            return measured;
+        }
+
+        var actual = EditSheet.ActualHeight;
+        return actual > 0 && double.IsFinite(actual) ? actual : 0;
+    }
+
+    /// <summary>
+    /// Applies the service's property-panel state. A closed-to-open transition starts the entrance
+    /// from the right; a close (deselect or edit exit) collapses through the existing binding, so it
+    /// is instant. Re-selecting a different widget is a continuation of the open panel and is
+    /// suppressed so the entrance does not replay.
+    /// </summary>
+    private void ApplyPropertyPanelState()
+    {
+        var visible = _menuService?.HasPropertyEditor == true;
+
+        if (visible)
+        {
+            if (!_propertyPanelVisible)
+            {
+                if (_suppressNextPropertyPanelEntrance)
+                {
+                    _suppressNextPropertyPanelEntrance = false;
+                    StopPropertyPanelAnimation();
+                }
+                else
+                {
+                    AnimatePropertyPanelEntrance();
+                }
+            }
+
+            _propertyPanelVisible = true;
+            return;
+        }
+
+        if (_propertyPanelVisible)
+        {
+            // SelectWidget closes the current editor before it raises SelectedWidget. When the
+            // selection has already moved to a different widget, remember that the next editor for
+            // that widget continues the same panel rather than opening a new one.
+            var current = _menuService?.SelectedWidget;
+            if (_lastSelectedWidget is not null
+                && current is not null
+                && !ReferenceEquals(_lastSelectedWidget, current))
+            {
+                _suppressNextPropertyPanelEntrance = true;
+            }
+
+            StopPropertyPanelAnimation();
+        }
+
+        _propertyPanelVisible = false;
+    }
+
+    /// <summary>
+    /// Slides the property panel in from the right and fades it in. The panel's flyout host is a
+    /// sibling, so the transform never moves it; it is kept hidden until the entrance completes so a
+    /// submenu can never appear over the moving panel.
+    /// </summary>
+    private void AnimatePropertyPanelEntrance()
+    {
+        StopPropertyPanelAnimation();
+        var generation = _propertyPanelAnimationGeneration;
+        var startX = GetPropertyPanelStartOffset();
+
+        PropertyFlyoutHost.Visibility = Visibility.Collapsed;
+        PropertyFlyoutHost.IsHitTestVisible = false;
+        PropertyPanelTranslate.X = startX;
+        PropertyPanel.Opacity = 0;
+
+        var slide = new DoubleAnimation
+        {
+            From = startX,
+            To = 0,
+            Duration = PropertyPanelEntranceDuration,
+            EasingFunction = CreateMenuEasing(),
+        };
+        slide.Completed += (_, _) => CompletePropertyPanelEntrance(generation);
+
+        PropertyPanelTranslate.BeginAnimation(TranslateTransform.XProperty, slide, HandoffBehavior.SnapshotAndReplace);
+        PropertyPanel.BeginAnimation(
+            UIElement.OpacityProperty,
+            new DoubleAnimation
+            {
+                From = 0,
+                To = 1,
+                Duration = PropertyPanelEntranceDuration,
+                EasingFunction = CreateMenuEasing(),
+            },
+            HandoffBehavior.SnapshotAndReplace);
+    }
+
+    /// <summary>
+    /// Cancels the panel entrance (if any), restores the resting transform/opacity, and makes the
+    /// flyout host available again. Safe to call when no animation is running.
+    /// </summary>
+    private void StopPropertyPanelAnimation()
+    {
+        _propertyPanelAnimationGeneration++;
+        PropertyPanelTranslate.BeginAnimation(TranslateTransform.XProperty, null);
+        PropertyPanel.BeginAnimation(UIElement.OpacityProperty, null);
+        PropertyPanelTranslate.X = 0;
+        PropertyPanel.Opacity = 1;
+        PropertyFlyoutHost.Visibility = Visibility.Visible;
+        PropertyFlyoutHost.IsHitTestVisible = true;
+    }
+
+    /// <summary>
+    /// Finishes the panel entrance once, unless a newer transition, a close, or a data-context
+    /// replacement invalidated it, then restores the flyout host for normal use.
+    /// </summary>
+    /// <param name="generation">The transition generation this completion belongs to.</param>
+    private void CompletePropertyPanelEntrance(int generation)
+    {
+        if (generation != _propertyPanelAnimationGeneration || _menuService?.HasPropertyEditor != true)
+        {
+            return;
+        }
+
+        PropertyPanelTranslate.BeginAnimation(TranslateTransform.XProperty, null);
+        PropertyPanel.BeginAnimation(UIElement.OpacityProperty, null);
+        PropertyPanelTranslate.X = 0;
+        PropertyPanel.Opacity = 1;
+        PropertyFlyoutHost.Visibility = Visibility.Visible;
+        PropertyFlyoutHost.IsHitTestVisible = true;
+    }
+
+    /// <summary>Gets the property panel's entrance travel: its width plus a small margin, in DIPs.</summary>
+    /// <returns>The horizontal offset the panel starts from.</returns>
+    private double GetPropertyPanelStartOffset()
+    {
+        var width = PropertyPanel.Width;
+        if (!(width > 0) || !double.IsFinite(width))
+        {
+            width = PropertyPanel.ActualWidth;
+        }
+
+        if (!(width > 0) || !double.IsFinite(width))
+        {
+            width = PropertyPanelFallbackWidth;
+        }
+
+        return width + PropertyPanelSlideMargin;
+    }
 
     /// <summary>
     /// Restores the previous edit-mode layout state (user-requested undo/redo) through the service,

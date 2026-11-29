@@ -293,13 +293,17 @@ public sealed class InlineIconPickerTests
             var result = await sta.InvokeAsync(() =>
             {
                 var context = CreateEditor(Gauge(), size.Width, size.Height, out var overlay, out var panel);
+
+                // Let the user-requested sheet/panel entrances settle before measuring the docked slot.
+                var sheet = Assert.IsType<StackPanel>(overlay.FindName("EditSheet"));
+                PumpAnimations(overlay, () => !sheet.HasAnimatedProperties && !panel.HasAnimatedProperties);
+
                 context.Editor.Flyout.OpenIcon(PropertyPickerTarget.Icon);
                 overlay.UpdateLayout();
                 Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
                 overlay.UpdateLayout();
 
                 var host = Assert.IsType<ContentControl>(overlay.FindName("PropertyFlyoutHost"));
-                var sheet = Assert.IsType<StackPanel>(overlay.FindName("EditSheet"));
                 var flyout = FindVisualDescendants<PropertyFlyout>(host).FirstOrDefault();
                 var flyoutBounds = flyout is null
                     ? Rect.Empty
@@ -364,6 +368,38 @@ public sealed class InlineIconPickerTests
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
         host.UpdateLayout();
         return host;
+    }
+
+    /// <summary>
+    /// Pumps the real dispatcher (layout plus animation clocks) until the element's entrance
+    /// animations settle. The guard timer only prevents a hang and is never a timing assertion.
+    /// </summary>
+    private static void PumpAnimations(FrameworkElement element, Func<bool> isSettled)
+    {
+        var frame = new DispatcherFrame();
+        var poll = new DispatcherTimer(
+            TimeSpan.FromMilliseconds(10),
+            DispatcherPriority.Render,
+            (_, _) =>
+            {
+                element.UpdateLayout();
+                if (isSettled())
+                {
+                    frame.Continue = false;
+                }
+            },
+            Dispatcher.CurrentDispatcher);
+        var guard = new DispatcherTimer(
+            TimeSpan.FromSeconds(8),
+            DispatcherPriority.Background,
+            (_, _) => frame.Continue = false,
+            Dispatcher.CurrentDispatcher);
+
+        poll.Start();
+        guard.Start();
+        Dispatcher.PushFrame(frame);
+        poll.Stop();
+        guard.Stop();
     }
 
     private static EditorContent CreateEditor(WidgetConfig widget)

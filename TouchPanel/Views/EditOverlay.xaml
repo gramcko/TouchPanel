@@ -599,6 +599,15 @@
                     Margin="10,0,10,10"
                     ClipToBounds="True"
                     Focusable="False">
+            <!--
+                Entrance animation (user-requested): the code-behind slides this sheet up from below
+                the panel edge and fades it in when edit mode turns on. RenderTransform only, so the
+                widget layer and the page keep their exact layout; the transform is always reset to
+                0/1 outside the transition.
+            -->
+            <StackPanel.RenderTransform>
+                <TranslateTransform x:Name="EditSheetTranslate" />
+            </StackPanel.RenderTransform>
 
             <!--
                 User-requested hide/show edit menu, now an attached centered pull-tab: the single
@@ -842,6 +851,15 @@
                 CornerRadius="12"
                 Focusable="False"
                 Visibility="{Binding HasPropertyEditor, Converter={StaticResource EditModeVisibilityConverter}, FallbackValue=Collapsed}">
+            <!--
+                Entrance animation (user-requested): the code-behind slides the panel in from the
+                right and fades it in when a widget's editor opens. The sibling flyout host is not a
+                child, so it is never transformed with the panel; it is kept hidden until the
+                entrance completes.
+            -->
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="PropertyPanelTranslate" />
+            </Border.RenderTransform>
             <ContentControl Content="{Binding PropertyEditor}" Focusable="False">
                 <ContentControl.ContentTemplate>
                     <DataTemplate>
