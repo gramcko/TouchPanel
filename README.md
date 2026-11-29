@@ -11,14 +11,14 @@ Latest release: [github.com/gramcko/TouchPanel/releases](https://github.com/gram
 - **Borderless fullscreen panel** on a configurable monitor (full monitor bounds, including the taskbar area).
 - **Never activates / never steals focus** — `WS_EX_NOACTIVATE` + `WS_EX_TOOLWINDOW`, `ShowActivated=false`, and no `SetForegroundWindow`/`Activate` in normal mode. Not in the taskbar or Alt-Tab.
 - **Touch widgets**: Button, Toggle, Label, Gauge, Bar, Sparkline, Slider, Clock, ImageButton, Image.
-- **Pages**: multiple pages switched by horizontal swipe or the pager (tabs, dots, and an `n / N` counter); the active page is preserved by id.
-- **Page transitions**: selectable slide, fade, slide-up, or zoom animation on page changes, with `none` to disable.
+- **Pages**: multiple pages switched by horizontal swipe or the pager (tabs, dots, and an `n / N` counter); the active page is preserved by id, each page is built once and kept ready, and runtime widget state such as a slider position survives leaving and returning to a page.
+- **Page transitions**: selectable slide, fade, slide-up, or zoom animation on page changes, with `none` to disable; the outgoing page is captured at the monitor's native DPI, so transitions stay crisp on scaled displays.
 - **Per-page background**: optional solid colour and/or image behind each page's widgets.
 - **Actions**: launch programs; send key combinations (e.g. `Alt+A`); media keys; volume; mute; run a hotkey.
 - **Global hotkeys** that fire while a game has focus and do not steal focus.
 - **Live telemetry** at ~1 Hz (CPU/GPU/RAM/disk/network, temperatures and fan speeds via LibreHardwareMonitor — optional), with a configurable polling interval.
 - **Themes** (dark / light / high-contrast / midnight / nord / OLED) plus accent colour and icon packs, with per-widget appearance overrides and app-wide themed scrollbars.
-- **Edit mode**: add/remove/duplicate widgets, move/resize, property and action editors with executable browse, grid snap with alignment guides, and undo/redo for widget edits.
+- **Edit mode**: add/remove/duplicate widgets, move/resize, property and action editors with executable browse, grid snap with alignment guides, and undo/redo for widget edits; the bottom edit sheet rises from the screen edge when you enter edit mode, and the property panel slides in from the right when you select a widget.
 - **Collapsible edit menu**: a centered pull tab above the toolbar hides or shows the whole edit strip with a short height + fade animation, so the page stays fully visible while editing.
 - **Edit-mode keyboard focus**: the panel takes keyboard focus only while editing, so labels, values, and paths can be typed in; leaving edit mode returns focus to the window you came from, and normal mode still never activates or steals focus.
 - **Brand app buttons**: Steam, Discord, WhatsApp, Spotify, Chrome, Edge, Brave, Firefox, VS Code, and GitHub Desktop icons, plus an **Apps** row in the edit toolbar that adds a ready-made launch button (detected install path, otherwise the app's URI via the shell).
@@ -175,7 +175,7 @@ Each widget binds to exactly one action:
 
 ### About and updates
 
-Tray **About TouchPanel…** opens a themed window with the app name, the running version (`1.0.4` today), a one-line description, links to the GitHub repository and releases, and a **Check for updates** button.
+Tray **About TouchPanel…** opens a themed window with the app name, the running version (`1.0.5` today), a one-line description, links to the GitHub repository and releases, and a **Check for updates** button.
 
 - The check is **manual only** — never on startup and no background polling. It queries the latest GitHub release over HTTPS with a 10 s timeout and a bounded response, then compares the tag with the running version.
 - It reports **Update available: vX** (with an **Open release** link) or **You're up to date**, and shows a neutral **Couldn't check for updates** when offline, when there are no releases, or on error. It never downloads or installs anything.
