@@ -110,11 +110,39 @@ public sealed class PageViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
-    /// Builds the page the configuration marked active (RF-037): the page whose id matches
+    /// Builds one page view model from an explicit page config. This is the entry point the page
+    /// cache uses, so a cached page is constructed exactly like the active-page path.
+    /// </summary>
+    /// <param name="page">The validated page config; must not be <see langword="null"/>.</param>
+    /// <param name="factory">The widget registry boundary; must not be <see langword="null"/>.</param>
+    /// <returns>The page view model.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when a required dependency is <see langword="null"/>.</exception>
+    public static PageViewModel CreateForPage(PageConfig page, IWidgetViewModelFactory factory) =>
+        new(page, factory);
+
+    /// <summary>
+    /// Resolves the page the configuration marked active (RF-037): the page whose id matches
     /// <see cref="PanelConfig.ActivePageId"/>, falling back to the first page (and, defensively,
     /// to the generated default page) when the id is missing or invalid. Validation normally
     /// resolves this at load time; the view model repeats the resolution so it stays correct for
     /// programmatic callers and tests.
+    /// </summary>
+    /// <param name="config">The validated configuration; must not be <see langword="null"/>.</param>
+    /// <returns>The active page config.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="config"/> is <see langword="null"/>.</exception>
+    public static PageConfig ResolveActivePage(PanelConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+
+        var page = config.Pages.Find(candidate =>
+            string.Equals(candidate.Id, config.ActivePageId, StringComparison.Ordinal));
+
+        return page ?? (config.Pages.Count > 0 ? config.Pages[0] : DefaultConfigGenerator.CreateDefaultPage());
+    }
+
+    /// <summary>
+    /// Builds the page the configuration marked active (RF-037), using
+    /// <see cref="ResolveActivePage"/> for the first-page fallback.
     /// </summary>
     /// <param name="config">The validated configuration; must not be <see langword="null"/>.</param>
     /// <param name="factory">The widget registry boundary; must not be <see langword="null"/>.</param>
@@ -122,15 +150,9 @@ public sealed class PageViewModel : INotifyPropertyChanged, IDisposable
     /// <exception cref="ArgumentNullException">Thrown when a required dependency is <see langword="null"/>.</exception>
     public static PageViewModel CreateForActivePage(PanelConfig config, IWidgetViewModelFactory factory)
     {
-        ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(factory);
 
-        var page = config.Pages.Find(candidate =>
-            string.Equals(candidate.Id, config.ActivePageId, StringComparison.Ordinal));
-
-        page ??= config.Pages.Count > 0 ? config.Pages[0] : DefaultConfigGenerator.CreateDefaultPage();
-
-        return new PageViewModel(page, factory);
+        return CreateForPage(ResolveActivePage(config), factory);
     }
 
     /// <inheritdoc />

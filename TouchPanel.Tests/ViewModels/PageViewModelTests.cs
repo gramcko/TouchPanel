@@ -37,6 +37,27 @@ public sealed class PageViewModelTests
     }
 
     [Fact]
+    public void CreateForPage_BuildsTheExplicitPage()
+    {
+        var config = new PanelConfig
+        {
+            SchemaVersion = PanelConfig.CurrentSchemaVersion,
+            ActivePageId = "first",
+            Pages =
+            [
+                Page("first", new LabelWidgetConfig { Id = "l1", Width = 200, Height = 40, Label = "First" }),
+                Page("second", new LabelWidgetConfig { Id = "l2", Width = 200, Height = 40, Label = "Second" }),
+            ],
+        };
+
+        var page = PageViewModel.CreateForPage(config.Pages[1], WidgetRegistry.CreateDefault());
+
+        Assert.Equal("second", page.PageId);
+        var label = Assert.IsType<LabelWidgetViewModel>(Assert.Single(page.Widgets));
+        Assert.Equal("Second", label.Label);
+    }
+
+    [Fact]
     public void CreateForActivePage_InvalidActivePageId_FallsBackToTheFirstPage()
     {
         var config = new PanelConfig

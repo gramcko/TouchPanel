@@ -30,7 +30,9 @@ namespace TouchPanel.Views;
 /// no widget input is intercepted. The overlay is removed and its bitmap released when the last
 /// animation completes, when a new transition starts, and on <see cref="Dispose"/>; the page host's
 /// transform/opacity are restored to their pre-animation values and every applied animation is
-/// detached, so nothing lingers and no visual or event handler is retained.
+/// detached, so nothing lingers and no visual or event handler is retained. The bitmap is rendered
+/// at the outgoing visual's native DPI and mapped 1:1 over the DIP-sized overlay, so the snapshot
+/// stays crisp on 120/144-DPI panels.
 /// </para>
 /// <para>
 /// <b>When it does not animate.</b> The mode policy lives in the WPF-free
@@ -44,7 +46,7 @@ namespace TouchPanel.Views;
 /// </remarks>
 public sealed class PageTransitionController : IDisposable
 {
-    /// <summary>Largest snapshot edge accepted, in pixels; larger panels animate the incoming page only.</summary>
+    /// <summary>Largest snapshot edge accepted, in device pixels; larger panels animate the incoming page only.</summary>
     internal const int MaxSnapshotEdge = 8192;
 
     private readonly Grid _layer;
@@ -350,16 +352,51 @@ public sealed class PageTransitionController : IDisposable
 
     private bool TryCapture(FrameworkElement outgoing)
     {
-        var width = (int)Math.Ceiling(outgoing.ActualWidth);
-        var height = (int)Math.Ceiling(outgoing.ActualHeight);
-        if (width <= 0 || height <= 0 || width > MaxSnapshotEdge || height > MaxSnapshotEdge)
+        // Snapshot at the panel's native DPI (user-requested crispness). A 96-DPI bitmap stretched
+        // over a 120/144-DPI panel was soft; rendering at the visual's real DPI and mapping the
+        // overlay 1:1 keeps the outgoing page crisp during the transition. A VisualBrush is
+        // deliberately not used: it references the live visual and would show the *new* page after
+        // the content swap, whereas the frozen bitmap is a true snapshot of the outgoing page.
+        var dpiScaleX = 1.0;
+        var dpiScaleY = 1.0;
+        try
+        {
+            var dpi = VisualTreeHelper.GetDpi(outgoing);
+            if (IsUsableScale(dpi.DpiScaleX) && IsUsableScale(dpi.DpiScaleY))
+            {
+                dpiScaleX = dpi.DpiScaleX;
+                dpiScaleY = dpi.DpiScaleY;
+            }
+        }
+        catch (Exception)
+        {
+            // A disconnected or not-yet-realized visual keeps the 1:1 fallback.
+        }
+
+        var (pixelWidth, pixelHeight) = GetSnapshotSize(
+            outgoing.ActualWidth,
+            outgoing.ActualHeight,
+            dpiScaleX,
+            dpiScaleY);
+
+        // The bound is enforced on device pixels, so a DIP size that fits at 100% but exceeds the
+        // limit on a high-DPI panel skips the snapshot instead of allocating an oversized bitmap.
+        if (pixelWidth <= 0
+            || pixelHeight <= 0
+            || pixelWidth > MaxSnapshotEdge
+            || pixelHeight > MaxSnapshotEdge)
         {
             return false;
         }
 
         try
         {
-            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            var bitmap = new RenderTargetBitmap(
+                pixelWidth,
+                pixelHeight,
+                dpiScaleX * 96.0,
+                dpiScaleY * 96.0,
+                PixelFormats.Pbgra32);
             bitmap.Render(outgoing);
             bitmap.Freeze();
             _snapshot = bitmap;
@@ -375,6 +412,10 @@ public sealed class PageTransitionController : IDisposable
                 VerticalAlignment = VerticalAlignment.Stretch,
             };
 
+            // The bitmap has more device pixels than the DIP-sized overlay: keep the downscale
+            // high quality so the extra detail helps instead of aliasing.
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+
             _outgoing = image;
             _layer.Children.Add(image);
             return true;
@@ -388,6 +429,42 @@ public sealed class PageTransitionController : IDisposable
             return false;
         }
     }
+
+    /// <summary>
+    /// Computes the device-pixel size of a snapshot for a DIP size and a DPI scale, rounding up so
+    /// the bitmap covers the full surface. Returns <c>(0, 0)</c> for unusable (non-finite,
+    /// non-positive, or overflowing) inputs.
+    /// </summary>
+    /// <param name="width">The visual width in DIPs.</param>
+    /// <param name="height">The visual height in DIPs.</param>
+    /// <param name="dpiScaleX">The horizontal DPI scale (device pixels per DIP).</param>
+    /// <param name="dpiScaleY">The vertical DPI scale (device pixels per DIP).</param>
+    /// <returns>The bitmap pixel dimensions; pure and independent of WPF for direct testing.</returns>
+    internal static (int PixelWidth, int PixelHeight) GetSnapshotSize(
+        double width,
+        double height,
+        double dpiScaleX,
+        double dpiScaleY)
+    {
+        if (!IsUsableLength(width) || !IsUsableLength(height)
+            || !IsUsableScale(dpiScaleX) || !IsUsableScale(dpiScaleY))
+        {
+            return (0, 0);
+        }
+
+        var pixelWidth = Math.Ceiling(width * dpiScaleX);
+        var pixelHeight = Math.Ceiling(height * dpiScaleY);
+        if (pixelWidth > int.MaxValue || pixelHeight > int.MaxValue)
+        {
+            return (0, 0);
+        }
+
+        return ((int)pixelWidth, (int)pixelHeight);
+    }
+
+    private static bool IsUsableLength(double value) => double.IsFinite(value) && value > 0;
+
+    private static bool IsUsableScale(double value) => double.IsFinite(value) && value > 0;
 
     /// <summary>
     /// Installs the incoming page's transform/opacity and applies one animation per changing value,

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using TouchPanel.Config;
 using TouchPanel.Tests.TestSupport;
@@ -664,6 +665,157 @@ public sealed class PageTransitionControllerTests
         Assert.Equal(2, state.ActiveAnimationCount);
     }
 
+    [Theory]
+    [InlineData(100d, 50d, 1d, 1d, 100, 50)]
+    [InlineData(100d, 50d, 1.25, 1.5, 125, 75)]
+    [InlineData(100d, 50d, 1.3333333333, 1d, 134, 50)]
+    [InlineData(0.4d, 0.4d, 1d, 1d, 1, 1)]
+    public void GetSnapshotSize_RoundsUpDevicePixels(
+        double width,
+        double height,
+        double dpiScaleX,
+        double dpiScaleY,
+        int expectedWidth,
+        int expectedHeight)
+    {
+        var size = PageTransitionController.GetSnapshotSize(width, height, dpiScaleX, dpiScaleY);
+
+        Assert.Equal(expectedWidth, size.PixelWidth);
+        Assert.Equal(expectedHeight, size.PixelHeight);
+    }
+
+    [Fact]
+    public void GetSnapshotSize_RejectsUnusableInputsAndChecksTheDevicePixelBound()
+    {
+        Assert.Equal((0, 0), PageTransitionController.GetSnapshotSize(0, 50, 1, 1));
+        Assert.Equal((0, 0), PageTransitionController.GetSnapshotSize(100, -1, 1, 1));
+        Assert.Equal((0, 0), PageTransitionController.GetSnapshotSize(double.NaN, 50, 1, 1));
+        Assert.Equal((0, 0), PageTransitionController.GetSnapshotSize(100, 50, 0, 1));
+        Assert.Equal((0, 0), PageTransitionController.GetSnapshotSize(100, 50, 1, double.PositiveInfinity));
+
+        // The same DIP width can fit at 100% but exceed the (device-pixel) capture bound on a
+        // high-DPI panel; the size helper reports the device pixels the caller must bound.
+        var at96 = PageTransitionController.GetSnapshotSize(7000, 600, 1.0, 1.0);
+        var at125 = PageTransitionController.GetSnapshotSize(7000, 600, 1.25, 1.25);
+
+        Assert.True(at96.PixelWidth <= PageTransitionController.MaxSnapshotEdge);
+        Assert.True(at125.PixelWidth > PageTransitionController.MaxSnapshotEdge);
+    }
+
+    [Fact]
+    public async Task Capture_UsesNativeDpiAndAHighQualityDipOverlay()
+    {
+        using var sta = new StaThread();
+
+        var snapshot = await sta.InvokeAsync(() =>
+        {
+            const double width = 100;
+            const double height = 50;
+            var (_, host, layer) = CreateHost(width, height);
+            using var controller = new PageTransitionController(layer, () => true, () => true);
+
+            Assert.True(controller.BeginTransition(host, PageTransitionKind.Slide, PageTransitionDirection.Forward));
+
+            var overlay = controller.OverlayForTest!;
+            var bitmap = Assert.IsType<RenderTargetBitmap>(overlay.Source);
+            var dpi = VisualTreeHelper.GetDpi(host);
+            var expected = PageTransitionController.GetSnapshotSize(
+                width,
+                height,
+                dpi.DpiScaleX,
+                dpi.DpiScaleY);
+
+            return new CaptureSnapshot(
+                bitmap.PixelWidth,
+                bitmap.PixelHeight,
+                bitmap.DpiX,
+                bitmap.DpiY,
+                expected.PixelWidth,
+                expected.PixelHeight,
+                dpi.DpiScaleX * 96d,
+                dpi.DpiScaleY * 96d,
+                overlay.Stretch,
+                RenderOptions.GetBitmapScalingMode(overlay),
+                overlay.IsHitTestVisible,
+                controller.HasOverlay,
+                ReadPixel(bitmap, 0, 0),
+                ReadPixel(bitmap, bitmap.PixelWidth - 1, bitmap.PixelHeight - 1));
+        });
+
+        Assert.Equal(snapshot.ExpectedPixelWidth, snapshot.PixelWidth);
+        Assert.Equal(snapshot.ExpectedPixelHeight, snapshot.PixelHeight);
+        Assert.Equal(snapshot.ExpectedDpiX, snapshot.DpiX, precision: 3);
+        Assert.Equal(snapshot.ExpectedDpiY, snapshot.DpiY, precision: 3);
+        Assert.Equal(Stretch.Fill, snapshot.Stretch);
+        Assert.Equal(BitmapScalingMode.HighQuality, snapshot.ScalingMode);
+        Assert.False(snapshot.HitTestVisible);
+        Assert.True(snapshot.HasOverlay);
+
+        // The host's solid black background reaches both device-pixel corners: the capture covers
+        // the whole native-DPI surface instead of leaving transparent margins.
+        Assert.Equal([0, 0, 0, 255], snapshot.First);
+        Assert.Equal([0, 0, 0, 255], snapshot.Last);
+    }
+
+    [Fact]
+    public async Task SimulatedHighDpiSnapshot_HasDevicePixelSizeAndSolidEdgeColours()
+    {
+        using var sta = new StaThread();
+
+        var snapshot = await sta.InvokeAsync(() =>
+        {
+            const double width = 100;
+            const double height = 50;
+            const double scale = 1.5;
+
+            var (pixelWidth, pixelHeight) =
+                PageTransitionController.GetSnapshotSize(width, height, scale, scale);
+
+            var visual = new Border
+            {
+                Width = width,
+                Height = height,
+                Background = Brushes.Red,
+            };
+            visual.Measure(new Size(width, height));
+            visual.Arrange(new Rect(0, 0, width, height));
+            visual.UpdateLayout();
+
+            var bitmap = new RenderTargetBitmap(
+                pixelWidth,
+                pixelHeight,
+                scale * 96d,
+                scale * 96d,
+                PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+
+            return new
+            {
+                bitmap.PixelWidth,
+                bitmap.PixelHeight,
+                bitmap.DpiX,
+                bitmap.DpiY,
+                First = ReadPixel(bitmap, 0, 0),
+                Last = ReadPixel(bitmap, pixelWidth - 1, pixelHeight - 1),
+            };
+        });
+
+        Assert.Equal(150, snapshot.PixelWidth);
+        Assert.Equal(75, snapshot.PixelHeight);
+        Assert.Equal(144d, snapshot.DpiX, precision: 3);
+        Assert.Equal(144d, snapshot.DpiY, precision: 3);
+        Assert.Equal([0, 0, 255, 255], snapshot.First);
+        Assert.Equal([0, 0, 255, 255], snapshot.Last);
+    }
+
+    /// <summary>Reads one Pbgra32 pixel into a B, G, R, A byte array.</summary>
+    private static byte[] ReadPixel(BitmapSource bitmap, int x, int y)
+    {
+        var pixel = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, stride: 4, offset: 0);
+        return pixel;
+    }
+
     /// <summary>
     /// Pumps the real dispatcher, sampling the incoming/outgoing horizontal offsets until the
     /// transition tears itself down, and returns the observed values plus the final state.
@@ -801,6 +953,22 @@ public sealed class PageTransitionControllerTests
     }
 
     private readonly record struct ObservedValue(bool Animated, double Value);
+
+    private sealed record CaptureSnapshot(
+        int PixelWidth,
+        int PixelHeight,
+        double DpiX,
+        double DpiY,
+        int ExpectedPixelWidth,
+        int ExpectedPixelHeight,
+        double ExpectedDpiX,
+        double ExpectedDpiY,
+        Stretch Stretch,
+        BitmapScalingMode ScalingMode,
+        bool HitTestVisible,
+        bool HasOverlay,
+        byte[] First,
+        byte[] Last);
 
     private sealed record MotionResult(
         bool StartedAnimating,

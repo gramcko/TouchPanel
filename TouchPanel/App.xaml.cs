@@ -35,6 +35,7 @@ using TouchPanel.Theme;
 using TouchPanel.ViewModels;
 using TouchPanel.ViewModels.About;
 using TouchPanel.ViewModels.Hotkeys;
+using TouchPanel.ViewModels.Paging;
 using TouchPanel.ViewModels.Settings;
 using TouchPanel.ViewModels.Setup;
 using TouchPanel.Views;
@@ -65,6 +66,8 @@ public partial class App : Application, IPanelConfigApplyTarget
     private MainWindowViewModel? _mainWindowViewModel;
     private WidgetRegistry? _widgetRegistry;
     private PageViewModel? _pageViewModel;
+    private PageViewModelCache? _pageCache;
+    private PageCacheCoordinator? _pageCacheCoordinator;
     private MonitorSelectionService? _monitorSelectionService;
     private DisplayChangeWatcher? _displayChangeWatcher;
     private PanelDisplayChangeHandler? _displayChangeHandler;
@@ -212,13 +215,18 @@ public partial class App : Application, IPanelConfigApplyTarget
                 return ValueTask.CompletedTask;
             }));
 
-        // T-10/RF-007: release the rendered page (and its widget error timers) within the budget.
+        // T-10/RF-007: release the cached pages (and their widget error timers/telemetry
+        // subscriptions) within the budget. The cache owns every page it handed to the window, so a
+        // single disposal covers both the displayed and the inactive cached pages.
         _lifecycle.Register(new DelegateApplicationShutdownParticipant(
             "widget-page",
             _ =>
             {
-                _pageViewModel?.Dispose();
                 _pageViewModel = null;
+                _pageCacheCoordinator?.Dispose();
+                _pageCacheCoordinator = null;
+                _pageCache?.Dispose();
+                _pageCache = null;
                 return ValueTask.CompletedTask;
             }));
 
@@ -411,6 +419,14 @@ public partial class App : Application, IPanelConfigApplyTarget
             Dispatch = action => Dispatcher.BeginInvoke(action),
             Logger = _logger,
         });
+
+        // User-requested page caching: one bounded, UI-thread-affine cache built from the registry.
+        // Normal-mode user switches reuse a page (preserving widget runtime state); configuration
+        // applies and edit-session boundaries clear it so widget config mutations are never hidden
+        // behind a stale page. The default capacity is four pages; inactive cached pages keep their
+        // ~1 Hz telemetry subscriptions until evicted/cleared (documented trade-off, bounded by 4).
+        _pageCache = new PageViewModelCache(page => PageViewModel.CreateForPage(page, _widgetRegistry!));
+        _pageCacheCoordinator = new PageCacheCoordinator(_pageCache);
 
         // T-11/M2-RF-823: the pure reload-decision engine owns the app self-write suppression
         // window. The stores below open a window around every save so the hot-reload watcher
@@ -1211,10 +1227,46 @@ public partial class App : Application, IPanelConfigApplyTarget
     /// <summary>
     /// Publishes a validated externally edited configuration as the running one (T-11/M2-RF-822).
     /// Called by the reload pipeline after the whole candidate validated; the shared apply pipeline
-    /// then pushes the values into the live subsystems.
+    /// then pushes the values into the live subsystems. Replacing the running config instance also
+    /// clears the page cache on the UI thread, so no page built from the previous configuration can
+    /// be reused by a later normal-mode switch (user-requested page caching).
     /// </summary>
     /// <param name="config">The validated candidate.</param>
-    private void ApplyReloadedConfiguration(PanelConfig config) => Config = config;
+    private void ApplyReloadedConfiguration(PanelConfig config)
+    {
+        InvalidatePageCacheOnUiThread();
+        Config = config;
+    }
+
+    /// <summary>
+    /// Clears the page cache on the UI thread (the cache is UI-thread affine). Called when the
+    /// running <see cref="PanelConfig"/> instance is replaced; failures are isolated so a shutdown
+    /// race cannot break configuration apply (RF-012/RNF-013).
+    /// </summary>
+    private void InvalidatePageCacheOnUiThread()
+    {
+        var coordinator = _pageCacheCoordinator;
+        if (coordinator is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (Dispatcher.CheckAccess())
+            {
+                coordinator.Invalidate();
+            }
+            else
+            {
+                Dispatcher.Invoke(coordinator.Invalidate);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(ex, "Widgets: clearing the page cache after a configuration replacement failed");
+        }
+    }
 
     /// <summary>
     /// <see cref="IPanelConfigApplyTarget"/> (MD-10): applies the window options to the live panel,
@@ -1273,20 +1325,22 @@ public partial class App : Application, IPanelConfigApplyTarget
     }
 
     /// <summary>
-    /// <see cref="IPanelConfigApplyTarget"/> (MD-10/M2-RF-824): disposes the current active page
-    /// view models and rebuilds them from the new configuration on the UI thread, then rebinds edit
-    /// mode to the rebuilt page. The old page is disposed by <see cref="AttachActivePage"/> so no
-    /// widget subscription leaks. This is the configuration-apply path (hot reload/import), so it
-    /// never plays a page transition.
+    /// <see cref="IPanelConfigApplyTarget"/> (MD-10/M2-RF-824): clears the page cache, disposes the
+    /// cached page view models, and builds a fresh active page from the new configuration on the UI
+    /// thread, then rebinds edit mode to the rebuilt page. This is the configuration-apply path (hot
+    /// reload/import, settings, edit-mode boundaries), so it never reuses a cached page and never
+    /// plays a page transition.
     /// </summary>
     /// <param name="config">The validated configuration whose active page is rendered.</param>
     void IPanelConfigApplyTarget.RebuildActivePage(PanelConfig config) =>
         RebuildActivePageCore(config, PageTransitionDirection.Forward, animate: false);
 
     /// <summary>
-    /// <see cref="IPanelConfigApplyTarget"/> (user-requested addition): rebuilds the active page for a
-    /// user page switch and plays the configured transition in the requested direction. Animations
-    /// are skipped in edit mode and with reduced motion by the panel itself.
+    /// <see cref="IPanelConfigApplyTarget"/> (user-requested addition): presents the active page for a
+    /// user page switch and plays the configured transition in the requested direction. Normal-mode
+    /// switches reuse the cached page (preserving widget runtime state); switches during an edit
+    /// session or a suspended-for-page-change session rebuild from scratch. Animations are skipped in
+    /// edit mode and with reduced motion by the panel itself.
     /// </summary>
     /// <param name="config">The validated configuration whose active page is rendered.</param>
     /// <param name="direction">The page-change direction.</param>
@@ -1479,10 +1533,12 @@ public partial class App : Application, IPanelConfigApplyTarget
     }
 
     /// <summary>
-    /// Builds the active page's view models through the widget registry (RF-032/RF-037) and assigns
-    /// the page as the panel's data context so <c>WidgetPageHost</c> renders the configured widgets
-    /// with absolute geometry. A build failure is isolated (RF-012/RNF-013) and leaves the panel
-    /// without widgets instead of taking the application down or showing a half-built page.
+    /// Resolves the active page through the page cache (user-requested page caching) and assigns it
+    /// as the panel's data context so <c>WidgetPageHost</c> renders the configured widgets with
+    /// absolute geometry. A normal-mode user switch reuses a cached page and never disposes the
+    /// outgoing one; every apply/edit-session path clears the cache first and builds fresh. A build
+    /// failure is isolated (RF-012/RNF-013) and leaves the panel without widgets instead of taking
+    /// the application down or showing a half-built page.
     /// </summary>
     /// <param name="window">The panel window that receives the page as its data context.</param>
     /// <param name="config">The validated configuration whose active page is rendered.</param>
@@ -1495,35 +1551,58 @@ public partial class App : Application, IPanelConfigApplyTarget
         PageTransitionDirection direction = PageTransitionDirection.Forward,
         bool animate = false)
     {
-        var registry = _widgetRegistry;
-        if (registry is null)
+        var coordinator = _pageCacheCoordinator;
+        if (coordinator is null)
         {
-            _logger.Warning("Widgets: the widget registry is unavailable; the panel renders without widgets");
+            _logger.Warning("Widgets: the page cache is unavailable; the panel renders without widgets");
             return null;
         }
 
+        // An animated rebuild is only a normal-mode user switch when no edit session owns the panel
+        // and no edit-mode page change is suspended. Edit sessions mutate widget config live, so
+        // their page changes must rebuild instead of reusing a page built from the old config.
+        var reason = PageCacheCoordinator.ResolveReason(
+            animate,
+            editModeActive: _editModeService?.IsEditMode == true,
+            editSessionSuspended: _editSessionSuspendedForPageChange);
+
         try
         {
-            var page = PageViewModel.CreateForActivePage(config, registry);
-            var previous = _pageViewModel;
+            var page = coordinator.GetActivePage(config, reason, out var created);
             _pageViewModel = page;
 
             // User-requested page transitions: the window captures the outgoing page, swaps the
             // content, and animates only for normal-mode page switches (the controller also checks
-            // reduced motion). The previous page is disposed after the visual swap; the outgoing
-            // snapshot is a bitmap, so the disposed page's visual is never animated.
+            // reduced motion). Cached pages stay cached; the cache disposes them on eviction/clear.
             window.ShowPage(page, direction, animate);
-            previous?.Dispose();
 
             _logger.Information(
-                "Widgets: the active page was built. PageId={PageId} Widgets={WidgetCount}",
+                "Widgets: the active page was built. PageId={PageId} Widgets={WidgetCount} Source={Source} CachedPages={CachedPages}",
                 page.PageId,
-                page.Widgets.Count);
+                page.Widgets.Count,
+                created ? "built" : "cached",
+                coordinator.CachedPageCount);
             return page;
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Widgets: building the active page failed; the panel renders without widgets");
+
+            // An apply/clear has already disposed the previous page; drop the stale binding so the
+            // panel shows no widgets (the documented failure isolation) instead of a disposed page.
+            if (reason != PageCacheReason.UserSwitch)
+            {
+                _pageViewModel = null;
+                try
+                {
+                    window.ShowPage(null, direction, animate: false);
+                }
+                catch (Exception showEx)
+                {
+                    _logger.Warning(showEx, "Widgets: clearing the failed page from the panel failed");
+                }
+            }
+
             return null;
         }
     }
@@ -1723,6 +1802,10 @@ public partial class App : Application, IPanelConfigApplyTarget
         // User-requested page transitions are a normal-mode affordance only: the edit-mode pages
         // surface suppresses them until it re-enters the session.
         _editSessionSuspendedForPageChange = true;
+
+        // User-requested page caching: an edit session mutates widget config live, so no cached page
+        // may survive the suspended-for-page-change boundary.
+        InvalidatePageCacheOnUiThread();
         return true;
     }
 

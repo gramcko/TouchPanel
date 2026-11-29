@@ -61,11 +61,12 @@ public interface IPageSwitchService
 
 /// <summary>
 /// Page-switch orchestration (T-16, RF-091, M2-RF-911..915, MD-15). It resolves the requested page
-/// with the M1 validation/fallback rules, updates <see cref="PanelConfig.ActivePageId"/>, rebuilds
-/// the live page through the shared apply target (which disposes the outgoing page and builds the
-/// incoming one, M2-RF-914), reconciles the bounded-history tracked-metric set for the new active
-/// page (M2-RF-693), and persists the selection atomically through <see cref="IConfigStore"/> so
-/// the app-originated write is suppressed by the hot-reload decision engine (M2-RF-915).
+/// with the M1 validation/fallback rules, updates <see cref="PanelConfig.ActivePageId"/>, presents
+/// the live page through the shared apply target (normal-mode user switches reuse the composition
+/// root's page cache; apply/edit-session paths rebuild, M2-RF-914), reconciles the bounded-history
+/// tracked-metric set for the new active page (M2-RF-693), and persists the selection atomically
+/// through <see cref="IConfigStore"/> so the app-originated write is suppressed by the hot-reload
+/// decision engine (M2-RF-915).
 /// </summary>
 /// <remarks>
 /// The coordinator is WPF-free (MD-10 pattern): the apply target owns UI-thread marshalling. A
@@ -147,9 +148,10 @@ public sealed class PageSwitchCoordinator : IPageSwitchService
         var rebuildFailed = false;
         try
         {
-            // M2-RF-914/M2-RF-824: the target disposes the outgoing page view models (releasing
-            // their subscriptions) and builds the incoming page on the UI thread. The direction lets
-            // the panel make the slide transition direction-aware (user-requested addition).
+            // M2-RF-914/M2-RF-824: the target presents the incoming page on the UI thread. A
+            // normal-mode switch reuses the composition root's cached page (preserving widget state);
+            // apply/edit-session paths rebuild. The direction lets the panel make the slide
+            // transition direction-aware (user-requested addition).
             _target.RebuildActivePage(config, direction);
         }
         catch (Exception ex)
