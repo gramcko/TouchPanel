@@ -26,6 +26,33 @@ namespace TouchPanel.ViewModels;
 /// </remarks>
 public sealed class ClockWidgetViewModel : WidgetViewModelBase
 {
+    /// <summary>
+    /// The hero time's font size in DIPs when no per-widget <see cref="WidgetViewModelBase.FontSize"/>
+    /// override exists (the Clock template's historical size, 34 DIP).
+    /// </summary>
+    public const double DefaultHeroFontSize = 34;
+
+    /// <summary>
+    /// Dot diameter as a fraction of the hero font size, measured from a rendered Doto Rounded
+    /// digit dot at 340 DIP with the synthetic Bold weight the Clock uses (25x24 px over 340 DIP,
+    /// ~0.072 em). The colon dots use it so they match the 5x7 digit dots at every size.
+    /// </summary>
+    private const double ColonDotDiameterFactor = 0.072;
+
+    /// <summary>
+    /// Edge-to-edge gap between the two colon dots as a fraction of the hero font size. The Doto
+    /// digit grid pitch is 0.1 em; the colon dots sit four rows apart (four pitches centre-to-centre,
+    /// symmetric about the middle row), so the edge gap is 0.4 - 0.072 = ~0.328 em.
+    /// </summary>
+    private const double ColonDotGapFactor = 0.33;
+
+    /// <summary>
+    /// Width of the colon's layout slot as a fraction of the hero font size. Doto Rounded's colon
+    /// cell advances ~0.62 em; reserving the same slot keeps the hours/minutes alignment exactly as
+    /// the old text colon did while the dots themselves shrink to the digit-dot size.
+    /// </summary>
+    private const double ColonSlotWidthFactor = 0.62;
+
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly CultureInfo _culture;
@@ -37,6 +64,14 @@ public sealed class ClockWidgetViewModel : WidgetViewModelBase
     private bool _perSecond;
     private string _displayText = string.Empty;
     private ITimer? _timer;
+    private bool _blinkColon;
+    private bool _colonVisible = true;
+    private ITimer? _blinkTimer;
+    private ClockStyle _clockStyle;
+    private bool _showSecondHand;
+    private double _hourAngle;
+    private double _minuteAngle;
+    private double _secondAngle;
     private bool _formatWarningLogged;
     private bool _tickFailureLogged;
     private bool _disposed;
@@ -82,6 +117,9 @@ public sealed class ClockWidgetViewModel : WidgetViewModelBase
         _clockStateSource = clockStateSource;
         _mode = config.Mode;
         _configuredFormat = config.Format;
+        _blinkColon = config.BlinkColon;
+        _clockStyle = NormalizeStyle(config.ClockStyle);
+        _showSecondHand = config.ShowSecondHand;
 
         RecomputeFormat();
 
@@ -100,15 +138,129 @@ public sealed class ClockWidgetViewModel : WidgetViewModelBase
         }
 
         ScheduleNext();
+        SyncBlinkTimer();
     }
 
     /// <summary>Gets the current display text (local time/date formatted with the effective format).</summary>
     public string DisplayText => _displayText;
 
+    /// <summary>
+    /// Gets the part of <see cref="DisplayText"/> before the first colon (the hours in a time
+    /// format), or the whole text when the effective format has no colon (for example a date).
+    /// </summary>
+    public string HoursText
+    {
+        get
+        {
+            var colon = _displayText.IndexOf(':');
+            return colon < 0 ? _displayText : _displayText[..colon];
+        }
+    }
+
+    /// <summary>
+    /// Gets the single-colon separator rendered as its own element so it can blink, or an empty
+    /// string when the effective format has no colon. <see cref="HoursText"/> + <see cref="ColonText"/>
+    /// + <see cref="MinutesText"/> always equals <see cref="DisplayText"/>.
+    /// </summary>
+    public string ColonText => _displayText.Contains(':') ? ":" : string.Empty;
+
+    /// <summary>
+    /// Gets the part of <see cref="DisplayText"/> after the first colon (the minutes, including any
+    /// trailing seconds/designator), or an empty string when the effective format has no colon.
+    /// <see cref="HoursText"/> + <see cref="ColonText"/> + <see cref="MinutesText"/> always equals
+    /// <see cref="DisplayText"/>.
+    /// </summary>
+    public string MinutesText
+    {
+        get
+        {
+            var colon = _displayText.IndexOf(':');
+            return colon < 0 ? string.Empty : _displayText[(colon + 1)..];
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the user option to blink the colon is enabled. Defaults to
+    /// <see langword="true"/> for new and older configurations.
+    /// </summary>
+    public bool BlinkColon => _blinkColon;
+
+    /// <summary>
+    /// Gets a value indicating whether the colon element is currently painted. It toggles once per
+    /// second while <see cref="BlinkColon"/> is enabled and is always visible when it is disabled.
+    /// </summary>
+    public bool ColonVisible => _colonVisible;
+
+    /// <summary>
+    /// Gets a value indicating whether the displayed text contains a colon separator. Date-only
+    /// formats do not, so the custom colon dots are collapsed instead of floating beside the date.
+    /// </summary>
+    public bool HasColon => _displayText.Contains(':');
+
+    /// <summary>Gets the configured clock face style (user-requested addition).</summary>
+    public ClockStyle ClockStyle => _clockStyle;
+
+    /// <summary>Gets a value indicating whether the analog face is active.</summary>
+    public bool IsAnalog => _clockStyle == ClockStyle.Analog;
+
+    /// <summary>Gets a value indicating whether the digital text face is active.</summary>
+    public bool IsDigital => _clockStyle == ClockStyle.Digital;
+
+    /// <summary>
+    /// Gets a value indicating whether the analog face draws its second hand (user-requested
+    /// addition). Ignored in digital mode.
+    /// </summary>
+    public bool ShowSecondHand => _showSecondHand;
+
+    /// <summary>
+    /// Gets the hour hand angle in degrees clockwise from 12 o'clock, including the minute and second
+    /// fraction (user-requested addition).
+    /// </summary>
+    public double HourAngle => _hourAngle;
+
+    /// <summary>
+    /// Gets the minute hand angle in degrees clockwise from 12 o'clock, including the second fraction
+    /// (user-requested addition).
+    /// </summary>
+    public double MinuteAngle => _minuteAngle;
+
+    /// <summary>
+    /// Gets the second hand angle in degrees clockwise from 12 o'clock, or <c>0</c> when the second
+    /// hand is hidden (user-requested addition).
+    /// </summary>
+    public double SecondAngle => _secondAngle;
+
+    /// <summary>
+    /// Gets the hero time's effective font size in DIPs: the per-widget <see cref="WidgetViewModelBase.FontSize"/>
+    /// override when present, otherwise <see cref="DefaultHeroFontSize"/> (34 DIP).
+    /// </summary>
+    public double HeroFontSize => FontSize ?? DefaultHeroFontSize;
+
+    /// <summary>
+    /// Gets the rendered diameter of one colon dot in DIPs, scaled from <see cref="HeroFontSize"/> to
+    /// match the Doto Rounded digit dots (user-requested addition).
+    /// </summary>
+    public double ColonDotDiameter => HeroFontSize * ColonDotDiameterFactor;
+
+    /// <summary>
+    /// Gets the edge-to-edge gap between the two colon dots in DIPs, scaled from
+    /// <see cref="HeroFontSize"/> so the pair keeps the digit rows' spacing (user-requested addition).
+    /// </summary>
+    public double ColonDotGap => HeroFontSize * ColonDotGapFactor;
+
+    /// <summary>
+    /// Gets the layout width reserved for the colon in DIPs, matching the old Doto colon cell
+    /// advance so hours/minutes keep their alignment (user-requested addition).
+    /// </summary>
+    public double ColonSlotWidth => HeroFontSize * ColonSlotWidthFactor;
+
     /// <summary>Gets the effective format actually used (custom when valid, otherwise the <see cref="ClockMode"/> preset).</summary>
     public string EffectiveFormat => _effectiveFormat;
 
-    /// <summary>Gets a value indicating whether the effective format forces a per-second refresh.</summary>
+    /// <summary>
+    /// Gets a value indicating whether the current face needs a per-second refresh: a format with
+    /// real second specifiers, or an analog face with a visible second hand.
+    /// </summary>
     public bool RequiresPerSecond => _perSecond;
 
     /// <summary>Gets a value indicating whether a non-empty label is configured.</summary>
@@ -131,8 +283,16 @@ public sealed class ClockWidgetViewModel : WidgetViewModelBase
 
         _mode = clock.Mode;
         _configuredFormat = clock.Format;
+        _clockStyle = NormalizeStyle(clock.ClockStyle);
+        _showSecondHand = clock.ShowSecondHand;
         _formatWarningLogged = false;
         RecomputeFormat();
+
+        var blinkChanged = _blinkColon != clock.BlinkColon;
+        var colonWasHidden = !_colonVisible;
+        _blinkColon = clock.BlinkColon;
+        _colonVisible = true;
+        SyncBlinkTimer();
 
         try
         {
@@ -147,6 +307,27 @@ public sealed class ClockWidgetViewModel : WidgetViewModelBase
         OnPropertyChanged(nameof(EffectiveFormat));
         OnPropertyChanged(nameof(RequiresPerSecond));
         OnPropertyChanged(nameof(HasLabel));
+        OnPropertyChanged(nameof(HasColon));
+        OnPropertyChanged(nameof(HeroFontSize));
+        OnPropertyChanged(nameof(ColonDotDiameter));
+        OnPropertyChanged(nameof(ColonDotGap));
+        OnPropertyChanged(nameof(ColonSlotWidth));
+        OnPropertyChanged(nameof(ClockStyle));
+        OnPropertyChanged(nameof(IsAnalog));
+        OnPropertyChanged(nameof(IsDigital));
+        OnPropertyChanged(nameof(ShowSecondHand));
+        OnPropertyChanged(nameof(HourAngle));
+        OnPropertyChanged(nameof(MinuteAngle));
+        OnPropertyChanged(nameof(SecondAngle));
+        if (blinkChanged)
+        {
+            OnPropertyChanged(nameof(BlinkColon));
+        }
+
+        if (blinkChanged || colonWasHidden)
+        {
+            OnPropertyChanged(nameof(ColonVisible));
+        }
     }
 
     /// <inheritdoc />
@@ -155,6 +336,7 @@ public sealed class ClockWidgetViewModel : WidgetViewModelBase
         _disposed = true;
         _timer?.Dispose();
         _timer = null;
+        StopBlinkTimer();
 
         if (_clockStateSource is { } source)
         {
@@ -203,12 +385,18 @@ public sealed class ClockWidgetViewModel : WidgetViewModelBase
             _effectiveFormat = ClockFormat.PresetFormat(_mode);
         }
 
-        _perSecond = ClockFormat.RequiresPerSecondRefresh(_effectiveFormat);
+        // The analog face with a visible second hand reuses the existing per-second boundary; no
+        // additional timer is created. Without the second hand a minute boundary is enough.
+        _perSecond = ClockFormat.RequiresPerSecondRefresh(_effectiveFormat)
+            || (IsAnalog && _showSecondHand);
     }
 
     private bool UpdateText()
     {
-        var text = Now().ToString(_effectiveFormat, _culture);
+        var now = Now();
+        UpdateAngles(now);
+
+        var text = now.ToString(_effectiveFormat, _culture);
         if (string.Equals(_displayText, text, StringComparison.Ordinal))
         {
             return false;
@@ -216,7 +404,82 @@ public sealed class ClockWidgetViewModel : WidgetViewModelBase
 
         _displayText = text;
         OnPropertyChanged(nameof(DisplayText));
+        OnPropertyChanged(nameof(HoursText));
+        OnPropertyChanged(nameof(ColonText));
+        OnPropertyChanged(nameof(MinutesText));
+        OnPropertyChanged(nameof(HasColon));
         return true;
+    }
+
+    private void UpdateAngles(DateTimeOffset now)
+    {
+        var hour = now.Hour % 12;
+        var minute = now.Minute;
+        var second = now.Second;
+
+        // Angles are degrees clockwise from 12 o'clock; the hour hand carries the minute/second
+        // fraction and the minute hand carries the second fraction (user-requested formulas).
+        SetAngle(ref _hourAngle, (hour + (minute / 60d) + (second / 3600d)) * 30d, nameof(HourAngle));
+        SetAngle(ref _minuteAngle, (minute + (second / 60d)) * 6d, nameof(MinuteAngle));
+        SetAngle(ref _secondAngle, _showSecondHand ? second * 6d : 0d, nameof(SecondAngle));
+    }
+
+    private void SetAngle(ref double field, double value, string propertyName)
+    {
+        if (field.Equals(value))
+        {
+            return;
+        }
+
+        field = value;
+        OnPropertyChanged(propertyName);
+    }
+
+    private static ClockStyle NormalizeStyle(ClockStyle style) =>
+        style == ClockStyle.Analog ? ClockStyle.Analog : ClockStyle.Digital;
+
+    private void SyncBlinkTimer()
+    {
+        if (_disposed || !_blinkColon || IsAnalog)
+        {
+            StopBlinkTimer();
+            return;
+        }
+
+        if (_blinkTimer is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            _blinkTimer = _timeProvider.CreateTimer(
+                _ => PostToUi(ToggleColon),
+                state: null,
+                dueTime: TimeSpan.FromSeconds(1),
+                period: TimeSpan.FromSeconds(1));
+        }
+        catch (Exception exception)
+        {
+            LogTickFailure(exception);
+        }
+    }
+
+    private void StopBlinkTimer()
+    {
+        _blinkTimer?.Dispose();
+        _blinkTimer = null;
+    }
+
+    private void ToggleColon()
+    {
+        if (_disposed || !_blinkColon)
+        {
+            return;
+        }
+
+        _colonVisible = !_colonVisible;
+        OnPropertyChanged(nameof(ColonVisible));
     }
 
     private void ScheduleNext()

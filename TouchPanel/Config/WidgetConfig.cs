@@ -109,6 +109,16 @@ public abstract class WidgetConfig
     public string? Accent { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the widget surface is painted transparent so the
+    /// page background shows through (user-requested addition). When <see langword="true"/> the
+    /// effective widget background wins over <see cref="Background"/> and every other background
+    /// source, while the border/outline and the Toggle's accent on-state layer stay as configured.
+    /// Defaults to <see langword="false"/>; older files without the field load with an opaque
+    /// surface. Additive and optional (no schema bump).
+    /// </summary>
+    public bool TransparentBackground { get; set; }
+
+    /// <summary>
     /// Gets or sets the font-size override in DIPs, or <see langword="null"/> to use the theme
     /// default (RF-043/M2-RF-436). Validation clamps the value into
     /// <see cref="WidgetAppearance.MinFontSize"/>..<see cref="WidgetAppearance.MaxFontSize"/>.
@@ -407,6 +417,24 @@ public enum ClockMode
 }
 
 /// <summary>
+/// Clock face style (user-requested addition): the classic digital readout or a minimal analog face.
+/// </summary>
+public enum ClockStyle
+{
+    /// <summary>Digital time/date text (default).</summary>
+    Digital = 0,
+
+    /// <summary>Minimal analog face with hour/minute (and optional second) hands.</summary>
+    Analog = 1,
+
+    /// <summary>
+    /// Sentinel produced when the configured JSON value is not recognized. Validation treats it as
+    /// <see cref="Digital"/> with a warning; it is never a valid configured value.
+    /// </summary>
+    Unknown = 2,
+}
+
+/// <summary>
 /// A Clock widget (RF-046/M3-RF-462/463, schema v3): display-only local time/date driven by a
 /// preset <see cref="Mode"/> or an optional bounded custom <see cref="Format"/>. The widget has no
 /// action binding.
@@ -426,12 +454,34 @@ public sealed class ClockWidgetConfig : WidgetConfig
     public ClockMode Mode { get; set; } = ClockMode.Time24;
 
     /// <summary>
+    /// Gets or sets the clock face style (user-requested addition). <see cref="ClockStyle.Digital"/>
+    /// is the default and preserves the existing text readout; <see cref="ClockStyle.Analog"/> draws
+    /// a minimal analog face. Additive and optional (no schema bump); older files without the field
+    /// load as digital.
+    /// </summary>
+    public ClockStyle ClockStyle { get; set; } = ClockStyle.Digital;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the analog face draws its second hand (user-requested
+    /// addition). Defaults to <see langword="true"/>; the option is ignored in digital mode. Additive
+    /// and optional (no schema bump).
+    /// </summary>
+    public bool ShowSecondHand { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets an optional custom date/time format string (length
     /// <see cref="MinFormatLength"/>..<see cref="MaxFormatLength"/>), or <see langword="null"/> to
     /// use the <see cref="Mode"/> preset. An invalid or over-length value is ignored with a warning
     /// and the preset is used (M3-RF-462).
     /// </summary>
     public string? Format { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the colon between the hours and minutes blinks once
+    /// per second (user-requested addition). Defaults to <see langword="true"/>; older files without
+    /// the field load with the blink enabled. Additive and optional (no schema bump).
+    /// </summary>
+    public bool BlinkColon { get; set; } = true;
 }
 
 /// <summary>
@@ -490,6 +540,15 @@ public sealed class BarWidgetConfig : WidgetConfig
     /// <see cref="DisplayUnit.Auto"/>.
     /// </summary>
     public DisplayUnit DisplayUnit { get; set; } = DisplayUnit.Auto;
+
+    /// <summary>
+    /// Gets or sets the fill colour of the bar's segments as <c>#RRGGBB</c> or <c>#AARRGGBB</c>, or
+    /// <see langword="null"/> to use the theme/accent behaviour (user-requested addition). An
+    /// explicit colour overrides the accent for the filled segments only; empty segments keep the
+    /// disabled/border tone. Validation normalizes a valid value and clears an invalid one with a
+    /// warning. Additive and optional: its absence leaves older files unchanged (no schema bump).
+    /// </summary>
+    public string? BarColor { get; set; }
 }
 
 /// <summary>Image fit mode for the <see cref="ImageWidgetConfig"/> (WPF <c>Stretch</c> values).</summary>

@@ -10,41 +10,19 @@
     </ResourceDictionary.MergedDictionaries>
 
     <!--
-        Bar track (RF-046/M3-RF-466/467): a horizontal meter whose fill width is driven by the
-        standard ProgressBar PART_Track/PART_Indicator parts. No animation and no per-instance code.
-        M3-RF-851: the accent base is a DynamicResource fallback on `Tag`, the override layered over.
+        Bar track (RF-046/M3-RF-466/467): a segmented meter rendered by the lightweight
+        SegmentedBar control instead of a smooth fill (user-requested addition). The fixed 24
+        square blocks keep the dashes-style feel: filled blocks take BarBrush (explicit BarColor,
+        else the per-widget accent, else the theme accent), empty blocks take the border tone.
     -->
-    <Style x:Key="TouchBarTrackStyle" TargetType="ProgressBar">
-        <Setter Property="Minimum" Value="0" />
-        <Setter Property="Maximum" Value="100" />
-        <Setter Property="Focusable" Value="False" />
+    <Style x:Key="TouchBarTrackStyle" TargetType="controls:SegmentedBar">
+        <Setter Property="Height" Value="10" />
+        <Setter Property="SegmentCount" Value="24" />
+        <Setter Property="SegmentGap" Value="2" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="IsHitTestVisible" Value="False" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ProgressBar">
-                    <Border Background="{DynamicResource WidgetDisabledBrush}"
-                            BorderBrush="{DynamicResource WidgetBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6"
-                            SnapsToDevicePixels="True">
-                        <Grid x:Name="PART_Track" Margin="2">
-                            <Rectangle x:Name="PART_Indicator"
-                                       HorizontalAlignment="Left"
-                                       RadiusX="4"
-                                       RadiusY="4"
-                                       Tag="{DynamicResource PanelAccentBrush}">
-                                <Rectangle.Fill>
-                                    <MultiBinding Converter="{StaticResource AppearanceForegroundConverter}">
-                                        <Binding Path="AccentBrush" />
-                                        <Binding Path="Tag" RelativeSource="{RelativeSource Self}" />
-                                    </MultiBinding>
-                                </Rectangle.Fill>
-                            </Rectangle>
-                        </Grid>
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="EmptyBrush" Value="{DynamicResource WidgetBorderBrush}" />
     </Style>
 
     <!--
@@ -101,8 +79,9 @@
                     <TextBlock x:Name="BarLabel"
                                DockPanel.Dock="Left"
                                Text="{Binding Label}"
+                               FontFamily="{DynamicResource DotFontFamily}"
                                FontSize="{Binding FontSize, TargetNullValue=18}"
-                               FontWeight="SemiBold"
+                               FontWeight="{DynamicResource DotLabelWeight}"
                                VerticalAlignment="Center"
                                Tag="{DynamicResource PanelForegroundBrush}">
                         <TextBlock.Foreground>
@@ -115,16 +94,33 @@
                     <TextBlock x:Name="BarValue"
                                DockPanel.Dock="Right"
                                Text="{Binding ValueText}"
+                               FontFamily="{DynamicResource DotFontFamily}"
                                FontSize="18"
+                               FontWeight="{DynamicResource DotCaptionWeight}"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource PanelForegroundBrush}"
                                Visibility="{Binding ShowValue, Converter={StaticResource BoolVisibilityConverter}}" />
                 </DockPanel>
 
-                <ProgressBar Grid.Row="1"
-                             Height="18"
-                             Style="{StaticResource TouchBarTrackStyle}"
-                             Value="{Binding Progress, Mode=OneWay}" />
+                <Border Grid.Row="1"
+                        Background="Transparent"
+                        BorderBrush="{DynamicResource WidgetBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="3"
+                        SnapsToDevicePixels="True">
+                    <controls:SegmentedBar Style="{StaticResource TouchBarTrackStyle}"
+                                           Progress="{Binding Progress, Mode=OneWay}"
+                                           Tag="{DynamicResource PanelAccentBrush}">
+                        <controls:SegmentedBar.FillBrush>
+                            <MultiBinding Converter="{StaticResource AppearanceForegroundConverter}">
+                                <Binding Path="BarBrush" />
+                                <Binding Path="AccentBrush" />
+                                <Binding Path="Tag" RelativeSource="{RelativeSource Self}" />
+                            </MultiBinding>
+                        </controls:SegmentedBar.FillBrush>
+                    </controls:SegmentedBar>
+                </Border>
             </Grid>
         </Border>
         <DataTemplate.Triggers>

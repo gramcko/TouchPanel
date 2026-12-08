@@ -176,6 +176,59 @@ public sealed class PropertyEditorAppearanceTests
     }
 
     [Fact]
+    public void TransparentBackground_WinsOverTheConfiguredColour_AndOffRestoresIt()
+    {
+        var config = Label("l1");
+        config.Background = "#FF112233";
+        config.TransparentBackground = true;
+
+        var context = CreateContext(config);
+        var widget = context.Widgets[0];
+
+        var transparent = Assert.IsAssignableFrom<SolidColorBrush>(widget.BackgroundBrush);
+        Assert.Equal(Colors.Transparent, transparent.Color);
+        Assert.True(transparent.IsFrozen);
+        Assert.NotNull(widget.BackgroundBrush); // a real brush keeps the surface hit-testable
+
+        // Turning the option off restores the configured background colour without a rebuild.
+        config.TransparentBackground = false;
+        widget.ApplyConfig(config);
+
+        Assert.Equal(
+            Color.FromArgb(0xFF, 0x11, 0x22, 0x33),
+            Assert.IsType<SolidColorBrush>(widget.BackgroundBrush).Color);
+    }
+
+    [Fact]
+    public void TransparentBackgroundCheckbox_AppliesLiveAndUndoes()
+    {
+        var context = CreateContext(Label("l1"));
+        context.EnterSelect();
+        var editor = context.Editor;
+        var widget = context.Widgets[0];
+        var config = context.Config.Pages[0].Widgets[0];
+
+        editor.BackgroundText = "#FF112233";
+        Assert.Equal(
+            Color.FromArgb(0xFF, 0x11, 0x22, 0x33),
+            Assert.IsType<SolidColorBrush>(widget.BackgroundBrush).Color);
+        var undoBeforeToggle = context.Service.UndoDepth;
+
+        editor.TransparentBackground = true;
+
+        Assert.True(config.TransparentBackground);
+        Assert.Equal(Colors.Transparent, Assert.IsType<SolidColorBrush>(widget.BackgroundBrush).Color);
+        Assert.True(context.Service.IsDirty);
+        Assert.Equal(undoBeforeToggle + 1, context.Service.UndoDepth);
+
+        Assert.True(context.Service.TryUndo());
+        Assert.False(context.Config.Pages[0].Widgets[0].TransparentBackground);
+        Assert.Equal(
+            Color.FromArgb(0xFF, 0x11, 0x22, 0x33),
+            Assert.IsType<SolidColorBrush>(context.Service.Widgets[0].BackgroundBrush).Color);
+    }
+
+    [Fact]
     public void ColorEdit_InvalidIsBlockedWithFeedbackAndNoMutation()
     {
         var context = CreateContext(Label("l1"));
@@ -315,6 +368,47 @@ public sealed class PropertyEditorAppearanceTests
         Assert.True(editor.HasValidationError);
         Assert.Null(((ToggleWidgetConfig)editor.Config).OnIconColor);
         Assert.True(editor.IsOnIconColorInherited);
+    }
+
+    [Fact]
+    public void BarColor_IsOfferedOnlyForBarsAndStartsInherited()
+    {
+        var bar = EditorFor(Bar("b1"));
+        var label = EditorFor(Label("l1"));
+
+        Assert.True(bar.SupportsBarColor);
+        Assert.False(label.SupportsBarColor);
+        Assert.True(bar.IsBarColorInherited);
+        Assert.Equal(string.Empty, bar.BarColorText);
+    }
+
+    [Fact]
+    public void BarColorEdit_AppliesLiveThroughThePickerAndClearingUsesTheAccent()
+    {
+        var context = CreateContext(Bar("b1"));
+        context.EnterSelect();
+        var editor = context.Editor;
+        var widget = Assert.IsType<BarWidgetViewModel>(context.Widgets[0]);
+        var direct = (BarWidgetConfig)editor.Config;
+
+        Assert.Null(widget.BarBrush);
+
+        editor.Flyout.OpenColor(PropertyPickerTarget.BarColor);
+        Assert.Equal("Bar colour", editor.Flyout.Title);
+        Assert.True(editor.Flyout.TryCommitHex("#123456"));
+
+        Assert.Equal("#123456", direct.BarColor);
+        Assert.False(editor.IsBarColorInherited);
+        Assert.Equal(Color.FromRgb(0x12, 0x34, 0x56), Assert.IsType<SolidColorBrush>(widget.BarBrush).Color);
+        Assert.True(context.Service.IsDirty);
+        Assert.Equal(1, context.Service.UndoDepth);
+
+        editor.BarColorText = string.Empty;
+
+        Assert.Null(direct.BarColor);
+        Assert.Null(widget.BarBrush);
+        Assert.True(editor.IsBarColorInherited);
+        Assert.Equal(2, context.Service.UndoDepth);
     }
 
     [Fact]
@@ -838,6 +932,17 @@ public sealed class PropertyEditorAppearanceTests
         Height = 100,
         Label = id,
         FontSize = fontSize,
+    };
+
+    private static BarWidgetConfig Bar(string id) => new()
+    {
+        Id = id,
+        X = 0,
+        Y = 0,
+        Width = 240,
+        Height = 64,
+        Label = "CPU",
+        Sensor = "cpu.total",
     };
 
     private sealed record TestContext(

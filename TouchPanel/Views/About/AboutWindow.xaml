@@ -11,6 +11,7 @@
         ShowActivated="True"
         Background="{DynamicResource PanelBackgroundBrush}"
         Foreground="{DynamicResource PanelForegroundBrush}"
+        FontFamily="{DynamicResource PanelFontFamily}"
         TextOptions.TextFormattingMode="Display">
 
     <!--

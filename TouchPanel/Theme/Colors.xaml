@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- Neutral dark palette (plan DD-13). T-10 adds the disabled foreground and widget border
          tones used by the touch-first widget styles. -->
@@ -22,5 +23,22 @@
     <SolidColorBrush x:Key="WidgetDisabledBrush" Color="{StaticResource WidgetDisabledColor}" />
     <SolidColorBrush x:Key="WidgetBorderBrush" Color="{StaticResource WidgetBorderColor}" />
     <SolidColorBrush x:Key="WidgetErrorBrush" Color="{StaticResource WidgetErrorColor}" />
+
+    <!-- Typography (theme-scoped). The six system themes deliberately keep the platform UI font
+         so nothing changes visually; the Nothing themes override these with the bundled OFL
+         families. A missing key must degrade to the inherited/default font, never fail. -->
+    <FontFamily x:Key="PanelFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="MonoFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="DotFontFamily">Segoe UI</FontFamily>
+    <!-- Captions (Button/Toggle/ImageButton) and the Label widget had different pre-Nothing
+         weights: the touch button styles are SemiBold, the display label is Normal. They read
+         separate keys so the six system themes keep both weights exactly as before. -->
+    <FontWeight x:Key="DotCaptionWeight">SemiBold</FontWeight>
+    <FontWeight x:Key="DotLabelWeight">Normal</FontWeight>
+
+    <!-- Dot-matrix widget icons are a Nothing-only treatment. Missing in a dictionary must read as
+         false (smooth icons), so this key is only true in the two Nothing themes. -->
+    <sys:Boolean x:Key="DotIcons">False</sys:Boolean>
 
 </ResourceDictionary>

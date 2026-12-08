@@ -4,6 +4,7 @@
              xmlns:widgets="clr-namespace:TouchPanel.Widgets"
              Focusable="False"
              IsTabStop="False"
+             FontFamily="{DynamicResource PanelFontFamily}"
              Stylus.IsPressAndHoldEnabled="False"
              Stylus.IsFlicksEnabled="False">
 

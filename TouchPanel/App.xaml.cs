@@ -1285,6 +1285,13 @@ public partial class App : Application, IPanelConfigApplyTarget
                 panel.PageTransition = PageTransitionModes.Parse(window.PageTransition);
             }
 
+            // User-requested pager counter visibility: update the existing selector view model
+            // without rebuilding it, so the active page and widget runtime state are untouched.
+            if (_pageSwitcherViewModel is { } switcher)
+            {
+                switcher.ShowPageCounter = window.ShowPageCounter;
+            }
+
             if (_mainWindowViewModel?.SetAlwaysOnTop(window.AlwaysOnTop) == true
                 && MainWindow is MainWindow topmostPanel)
             {

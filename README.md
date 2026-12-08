@@ -17,7 +17,7 @@ Latest release: [github.com/gramcko/TouchPanel/releases](https://github.com/gram
 - **Actions**: launch programs; send key combinations (e.g. `Alt+A`); media keys; volume; mute; run a hotkey.
 - **Global hotkeys** that fire while a game has focus and do not steal focus.
 - **Live telemetry** at ~1 Hz (CPU/GPU/RAM/disk/network, temperatures and fan speeds via LibreHardwareMonitor — optional), with a configurable polling interval.
-- **Themes** (dark / light / high-contrast / midnight / nord / OLED) plus accent colour and icon packs, with per-widget appearance overrides and app-wide themed scrollbars.
+- **Themes** (dark / light / high-contrast / midnight / nord / OLED / Nothing dark / Nothing light) plus accent colour and icon packs, with per-widget appearance overrides and app-wide themed scrollbars.
 - **Edit mode**: add/remove/duplicate widgets, move/resize, property and action editors with executable browse, grid snap with alignment guides, and undo/redo for widget edits; the bottom edit sheet rises from the screen edge when you enter edit mode, and the property panel slides in from the right when you select a widget.
 - **Collapsible edit menu**: a centered pull tab above the toolbar hides or shows the whole edit strip with a short height + fade animation, so the page stays fully visible while editing.
 - **Edit-mode keyboard focus**: the panel takes keyboard focus only while editing, so labels, values, and paths can be typed in; leaving edit mode returns focus to the window you came from, and normal mode still never activates or steals focus.
@@ -130,6 +130,7 @@ By default the panel targets the primary monitor. To pin it to your touchscreen,
 TouchPanel can host multiple pages. The configuration lists them in `pages[]` and names the active one in `activePageId`; the active page is preserved by id across reorders and reloads.
 
 - Switch pages with a **horizontal swipe** on the panel (touch or mouse drag) or with the pager: page tabs at the top, and dots plus a `n / N` counter at the bottom. Paging does not wrap at the ends, and a swipe does not fire widget actions.
+- Hide the numeric counter with **Settings… → Appearance → Show page number (n / N)**; it applies live and is stored as `window.showPageCounter` (default `true`). The per-page dots stay visible so the current page is still indicated.
 - Manage pages in **Settings… → Pages** or from the edit toolbar's **Pages…** surface: add, rename, remove, open, and drag to reorder (an accent insertion caret shows the drop position; **Move up** / **Move down** are the touch fallback).
 - The last page cannot be removed, and page-structure changes are not part of edit-mode undo/redo.
 - Each page can set an optional solid colour (`#RRGGBB` / `#AARRGGBB`) and/or a background image (absolute path, chosen with **Browse**) in the Pages editor. Images are decoded bounded (≤2048 px) and scaled to fill behind the widgets, which stay above and touchable. Unset falls back to the theme background; invalid values are cleared with a warning.
@@ -191,7 +192,7 @@ Gauges, Bars, and Sparklines pick a **sensor from a list**. Byte/rate sensors of
 
 ### Appearance
 
-Choose a theme (dark / light / high-contrast / midnight / nord / OLED), an accent colour, and an icon pack (default / filled / outline / duotone) app-wide in **Settings… → Appearance**, with per-widget appearance overrides on top. Scrollbars are themed app-wide to match the active theme, with visible thumbs sized for touch.
+Choose a theme (dark / light / high-contrast / midnight / nord / OLED / Nothing dark / Nothing light), an accent colour, and an icon pack (default / filled / outline / duotone) app-wide in **Settings… → Appearance**, with per-widget appearance overrides on top. Scrollbars are themed app-wide to match the active theme, with visible thumbs sized for touch. The two Nothing themes bundle Space Grotesk, Space Mono, and Doto (SIL OFL; see `TouchPanel/Fonts/README.md`); every other theme keeps the system UI font. Under the Nothing themes, widget icons (glyph, filled brand, and stroked line art alike) render as an 11×11 dot-matrix version of the same icon with coverage-scaled dots; the other themes keep the smooth icon.
 
 ### Configuration and logs
 

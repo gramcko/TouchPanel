@@ -10,6 +10,7 @@
         ShowActivated="False"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
+        FontFamily="{DynamicResource PanelFontFamily}"
         Background="{DynamicResource PanelBackgroundBrush}">
     <!--
         The borderless, non-activating panel window (RF-014/RF-018/RF-019/RF-028, DD-5).

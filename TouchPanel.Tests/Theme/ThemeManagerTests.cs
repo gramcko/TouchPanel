@@ -57,6 +57,8 @@ public sealed class ThemeManagerTests
     [InlineData(ThemeIds.Midnight)]
     [InlineData(ThemeIds.Nord)]
     [InlineData(ThemeIds.Oled)]
+    [InlineData(ThemeIds.Nothing)]
+    [InlineData(ThemeIds.NothingLight)]
     public async Task Apply_EveryBuiltInTheme_ChangesTheRealizedWidgetBrush(string themeId)
     {
         using var sta = new StaThread();
@@ -98,6 +100,8 @@ public sealed class ThemeManagerTests
     [InlineData(ThemeIds.Midnight, "solarized")]
     [InlineData(ThemeIds.Nord, "mystery")]
     [InlineData(ThemeIds.Oled, "not-a-theme")]
+    [InlineData(ThemeIds.Nothing, "solarized")]
+    [InlineData(ThemeIds.NothingLight, "")]
     public async Task UnknownId_AfterANewTheme_FallsBackToDark(string themeId, string unknownId)
     {
         using var sta = new StaThread();

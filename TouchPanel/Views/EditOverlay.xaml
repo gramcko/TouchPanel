@@ -5,6 +5,7 @@
              xmlns:controls="clr-namespace:TouchPanel.Views.Controls"
              Focusable="False"
              IsTabStop="False"
+             FontFamily="{DynamicResource PanelFontFamily}"
              Stylus.IsPressAndHoldEnabled="False"
              Stylus.IsFlicksEnabled="False">
 
@@ -973,6 +974,16 @@
                                                                 FieldCommand="{Binding ToggleColorFlyoutCommand}"
                                                                 FieldCommandParameter="Background"
                                                                 AutomationProperties.Name="Background" />
+                                    <!--
+                                        User-requested addition: paint the surface transparent so the
+                                        page background shows through. Wins over the background colour
+                                        above; clearing it restores that colour.
+                                    -->
+                                    <CheckBox x:Name="TransparentBackgroundBox"
+                                              Content="Transparent background"
+                                              IsChecked="{Binding TransparentBackground}"
+                                              AutomationProperties.Name="Transparent background"
+                                              Style="{StaticResource EditPropertyCheckBoxStyle}" />
 
                                     <TextBlock Text="Accent" Style="{StaticResource EditPropertySectionLabelStyle}" />
                                     <controls:InlineColorPicker x:Name="AccentPicker"
@@ -1590,12 +1601,42 @@
                                               SelectedItem="{Binding SelectedMode}" />
                                 </StackPanel>
 
+                                <!-- User-requested: digital or analog Clock face. -->
+                                <StackPanel Focusable="False"
+                                            Visibility="{Binding HasClockStyle, Converter={StaticResource EditModeVisibilityConverter}}">
+                                    <TextBlock Text="Clock style" Style="{StaticResource EditPropertySectionLabelStyle}" />
+                                    <ComboBox x:Name="ClockStyleBox"
+                                              MinHeight="40"
+                                              FontSize="15"
+                                              HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding ClockStyleOptions}"
+                                              SelectedItem="{Binding SelectedClockStyle}" />
+                                </StackPanel>
+
                                 <StackPanel Focusable="False"
                                             Visibility="{Binding HasFormat, Converter={StaticResource EditModeVisibilityConverter}}">
                                     <TextBlock Text="Format (blank = preset)" Style="{StaticResource EditPropertySectionLabelStyle}" />
                                     <TextBox x:Name="ClockFormatBox"
                                              Text="{Binding FormatText, UpdateSourceTrigger=LostFocus}"
                                              Style="{StaticResource EditPropertyTextBoxStyle}" />
+                                </StackPanel>
+
+                                <!-- User-requested: blink the Clock colon once per second. -->
+                                <StackPanel Focusable="False"
+                                            Visibility="{Binding HasBlinkColon, Converter={StaticResource EditModeVisibilityConverter}}">
+                                    <CheckBox x:Name="BlinkColonBox"
+                                              Content="Blink colon"
+                                              IsChecked="{Binding BlinkColon}"
+                                              Style="{StaticResource EditPropertyCheckBoxStyle}" />
+                                </StackPanel>
+
+                                <!-- User-requested: analog-only second hand. -->
+                                <StackPanel Focusable="False"
+                                            Visibility="{Binding IsAnalogClock, Converter={StaticResource EditModeVisibilityConverter}}">
+                                    <CheckBox x:Name="ShowSecondHandBox"
+                                              Content="Show second hand"
+                                              IsChecked="{Binding ShowSecondHand}"
+                                              Style="{StaticResource EditPropertyCheckBoxStyle}" />
                                 </StackPanel>
 
                                 <StackPanel Focusable="False"
@@ -1612,6 +1653,21 @@
                                               Content="Show value"
                                               IsChecked="{Binding ShowValue}"
                                               Style="{StaticResource EditPropertyCheckBoxStyle}" />
+                                </StackPanel>
+
+                                <!-- User-requested: per-bar segment fill colour; None keeps the theme accent. -->
+                                <StackPanel x:Name="BarColorSection"
+                                            Focusable="False"
+                                            Visibility="{Binding SupportsBarColor, Converter={StaticResource EditModeVisibilityConverter}}">
+                                    <TextBlock Text="Bar colour" Style="{StaticResource EditPropertySectionLabelStyle}" />
+                                    <controls:InlineColorPicker x:Name="BarColorPicker"
+                                                                SelectedHex="{Binding BarColorText, Mode=TwoWay}"
+                                                                IsInherited="{Binding IsBarColorInherited, Mode=OneWay}"
+                                                                AllowNone="True"
+                                                                NoneText="Theme accent"
+                                                                FieldCommand="{Binding ToggleColorFlyoutCommand}"
+                                                                FieldCommandParameter="BarColor"
+                                                                AutomationProperties.Name="Bar colour" />
                                 </StackPanel>
 
                                 <!-- Image (user-requested): absolute file path + fit mode. The path

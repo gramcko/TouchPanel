@@ -4,6 +4,7 @@ using TouchPanel.Monitoring;
 using TouchPanel.Tests.Monitoring;
 using TouchPanel.Tests.TestSupport;
 using TouchPanel.ViewModels;
+using System.Windows.Media;
 
 namespace TouchPanel.Tests.ViewModels;
 
@@ -303,6 +304,56 @@ public sealed class BarWidgetTests
     };
 
     [Fact]
+    public void BarColor_OverridesTheAccentAndUnsetFallsBack()
+    {
+        var source = new FakeSnapshotSource();
+        var bar = new BarWidgetViewModel(CreateConfig(barColor: "#ff8800"), source);
+
+        Assert.NotNull(bar.BarBrush);
+        Assert.Equal(Color.FromRgb(0xFF, 0x88, 0x00), Assert.IsType<SolidColorBrush>(bar.BarBrush).Color);
+
+        bar.ApplyConfig(CreateConfig(barColor: null));
+        Assert.Null(bar.BarBrush);
+
+        bar.ApplyConfig(CreateConfig(barColor: "#80112233"));
+        Assert.Equal(Color.FromArgb(0x80, 0x11, 0x22, 0x33), Assert.IsType<SolidColorBrush>(bar.BarBrush).Color);
+    }
+
+    [Fact]
+    public void BarColor_InvalidValueIsClearedByValidationWithAWarning()
+    {
+        var bar = CreateConfig(barColor: "not-a-color");
+        var panel = new PanelConfig
+        {
+            SchemaVersion = PanelConfig.CurrentSchemaVersion,
+            ActivePageId = "main",
+            Pages = [new PageConfig { Id = "main", Widgets = [bar] }],
+        };
+
+        var diagnostics = ConfigValidator.Validate(panel);
+
+        Assert.Null(bar.BarColor);
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == "config.widget.appearance.barColor");
+    }
+
+    [Fact]
+    public void BarColor_ValidValueIsNormalizedByValidation()
+    {
+        var bar = CreateConfig(barColor: "#aabbcc");
+        var panel = new PanelConfig
+        {
+            SchemaVersion = PanelConfig.CurrentSchemaVersion,
+            ActivePageId = "main",
+            Pages = [new PageConfig { Id = "main", Widgets = [bar] }],
+        };
+
+        var diagnostics = ConfigValidator.Validate(panel);
+
+        Assert.Equal("#AABBCC", bar.BarColor);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Code == "config.widget.appearance.barColor");
+    }
+
+    [Fact]
     public void Dispose_UnsubscribesFromTheSnapshotSource()
     {
         var source = new FakeSnapshotSource();
@@ -333,7 +384,8 @@ public sealed class BarWidgetTests
         double minimum = 0,
         double maximum = 100,
         bool showValue = true,
-        DisplayUnit displayUnit = DisplayUnit.Auto) => new()
+        DisplayUnit displayUnit = DisplayUnit.Auto,
+        string? barColor = null) => new()
         {
             Id = "bar-1",
             X = 0,
@@ -346,6 +398,7 @@ public sealed class BarWidgetTests
             Maximum = maximum,
             ShowValue = showValue,
             DisplayUnit = displayUnit,
+            BarColor = barColor,
         };
 
     private static SensorSnapshot Cpu(double? value) => new()

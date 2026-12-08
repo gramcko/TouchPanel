@@ -34,7 +34,11 @@ public sealed class AppearanceEditorViewModelTests
         Assert.Equal(ThemeIds.All, viewModel.ThemeOptions);
         Assert.Equal(IconPackIds.All, viewModel.IconPackOptions);
 
-        foreach (var themeId in new[] { ThemeIds.Midnight, ThemeIds.Nord, ThemeIds.Oled })
+        foreach (var themeId in new[]
+                 {
+                     ThemeIds.Midnight, ThemeIds.Nord, ThemeIds.Oled,
+                     ThemeIds.Nothing, ThemeIds.NothingLight,
+                 })
         {
             Assert.Contains(themeId, viewModel.ThemeOptions);
         }
@@ -49,6 +53,8 @@ public sealed class AppearanceEditorViewModelTests
     [InlineData(ThemeIds.Midnight, IconPackIds.Outline)]
     [InlineData(ThemeIds.Nord, IconPackIds.Duotone)]
     [InlineData(ThemeIds.Oled, IconPackIds.Filled)]
+    [InlineData(ThemeIds.Nothing, IconPackIds.Outline)]
+    [InlineData(ThemeIds.NothingLight, IconPackIds.Default)]
     public async Task SelectingANewThemeAndPack_AppliesPersistsAndIsSeededOnReload(
         string themeId,
         string packId)

@@ -80,6 +80,7 @@
                         <TextBlock x:Name="SliderLabel"
                                    Text="{Binding Label}"
                                    Style="{StaticResource PanelTextStyle}"
+                                   FontFamily="{DynamicResource MonoFontFamily}"
                                    Tag="{DynamicResource PanelForegroundBrush}"
                                    FontSize="{Binding FontSize, TargetNullValue=16}"
                                    FontWeight="SemiBold"

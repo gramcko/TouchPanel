@@ -20,10 +20,14 @@ public sealed class ThemeIdsTests
                 ThemeIds.Midnight,
                 ThemeIds.Nord,
                 ThemeIds.Oled,
+                ThemeIds.Nothing,
+                ThemeIds.NothingLight,
             },
             ThemeIds.All);
         Assert.Equal(ThemeIds.Dark, ThemeIds.All[0]);
-        Assert.True(ThemeIds.All.Count >= 6);
+        Assert.Equal(8, ThemeIds.All.Count);
+        Assert.Equal("nothing", ThemeIds.Nothing);
+        Assert.Equal("nothingLight", ThemeIds.NothingLight);
     }
 
     [Theory]
@@ -38,6 +42,10 @@ public sealed class ThemeIdsTests
     [InlineData("MIDNIGHT")]
     [InlineData("  Nord  ")]
     [InlineData("OLED")]
+    [InlineData("nothing")]
+    [InlineData("NOTHING")]
+    [InlineData("nothinglight")]
+    [InlineData("  NothingLight  ")]
     public void IsKnown_IsCaseInsensitiveAndTrims(string id)
     {
         Assert.True(ThemeIds.IsKnown(id));
@@ -60,6 +68,8 @@ public sealed class ThemeIdsTests
     [InlineData("Midnight", ThemeIds.Midnight, true)]
     [InlineData("NORD", ThemeIds.Nord, true)]
     [InlineData(" oled ", ThemeIds.Oled, true)]
+    [InlineData("NOTHING", ThemeIds.Nothing, true)]
+    [InlineData("nothinglight", ThemeIds.NothingLight, true)]
     [InlineData("mystery", ThemeIds.Dark, false)]
     [InlineData(null, ThemeIds.Dark, false)]
     public void TryNormalize_ReturnsCanonicalIdOrFallsBackToDark(string? id, string expected, bool known)
@@ -83,6 +93,12 @@ public sealed class ThemeIdsTests
 
         Assert.True(ThemeIds.TryGetResourceUri(ThemeIds.Oled, out var oledUri));
         Assert.Contains("Theme/Themes/Oled.xaml", oledUri.OriginalString, StringComparison.Ordinal);
+
+        Assert.True(ThemeIds.TryGetResourceUri("NOTHING", out var nothingUri));
+        Assert.Contains("Theme/Themes/Nothing.xaml", nothingUri.OriginalString, StringComparison.Ordinal);
+
+        Assert.True(ThemeIds.TryGetResourceUri("nothinglight", out var nothingLightUri));
+        Assert.Contains("Theme/Themes/NothingLight.xaml", nothingLightUri.OriginalString, StringComparison.Ordinal);
 
         Assert.False(ThemeIds.TryGetResourceUri("unknown", out _));
         Assert.False(ThemeIds.TryGetResourceUri(null!, out _));

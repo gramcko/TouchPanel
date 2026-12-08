@@ -9,6 +9,9 @@
     -->
     <sys:String x:Key="ThemeId">light</sys:String>
 
+    <!-- Dot-matrix widget icons are a Nothing-only treatment; keep the smooth icon path. -->
+    <sys:Boolean x:Key="DotIcons">False</sys:Boolean>
+
     <Color x:Key="PanelBackgroundColor">#FFF4F5F7</Color>
     <Color x:Key="PanelForegroundColor">#FF1B1B1F</Color>
     <Color x:Key="PanelDisabledForegroundColor">#FF8A8A93</Color>
@@ -28,5 +31,14 @@
     <SolidColorBrush x:Key="WidgetDisabledBrush" Color="{StaticResource WidgetDisabledColor}" />
     <SolidColorBrush x:Key="WidgetBorderBrush" Color="{StaticResource WidgetBorderColor}" />
     <SolidColorBrush x:Key="WidgetErrorBrush" Color="{StaticResource WidgetErrorColor}" />
+
+    <!-- System typography: the pre-Nothing themes keep the platform UI font everywhere so a
+         theme switch to these palettes leaves text unchanged. -->
+    <FontFamily x:Key="PanelFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="MonoFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="DotFontFamily">Segoe UI</FontFamily>
+    <FontWeight x:Key="DotCaptionWeight">SemiBold</FontWeight>
+    <FontWeight x:Key="DotLabelWeight">Normal</FontWeight>
 
 </ResourceDictionary>

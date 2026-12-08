@@ -31,6 +31,109 @@ public sealed class ClockWidgetTests
         Assert.Equal("12:01", vm.DisplayText);
     }
 
+    [Theory]
+    [InlineData(12, 0, 0, 0d, 0d, 0d)]
+    [InlineData(3, 0, 0, 90d, 0d, 0d)]
+    [InlineData(6, 45, 0, 202.5, 270d, 0d)]
+    [InlineData(11, 59, 59, 359.9916666666667, 359.9, 354d)]
+    public void AnalogAngles_UseClockwiseFromTwelveWithMinuteAndSecondFractions(
+        int hour,
+        int minute,
+        int second,
+        double expectedHour,
+        double expectedMinute,
+        double expectedSecond)
+    {
+        var clock = new FakeTimeProvider
+        {
+            UtcNow = new DateTimeOffset(2026, 1, 1, hour, minute, second, TimeSpan.Zero),
+        };
+        using var vm = Create(
+            new ClockWidgetConfig { Id = "c", ClockStyle = ClockStyle.Analog },
+            clock);
+
+        Assert.True(vm.IsAnalog);
+        Assert.False(vm.IsDigital);
+        Assert.Equal(expectedHour, vm.HourAngle, precision: 9);
+        Assert.Equal(expectedMinute, vm.MinuteAngle, precision: 9);
+        Assert.Equal(expectedSecond, vm.SecondAngle, precision: 9);
+    }
+
+    [Fact]
+    public void AnalogAngles_RefreshOnTheExistingPerSecondTick()
+    {
+        var clock = new FakeTimeProvider { UtcNow = new DateTimeOffset(2026, 1, 1, 3, 0, 0, TimeSpan.Zero) };
+        using var vm = Create(
+            new ClockWidgetConfig { Id = "c", ClockStyle = ClockStyle.Analog },
+            clock);
+
+        Assert.True(vm.RequiresPerSecond);
+        Assert.Equal(0d, vm.SecondAngle);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(6d, vm.SecondAngle, precision: 9);
+        Assert.Equal(90.0083333333333, vm.HourAngle, precision: 9);
+        Assert.Equal(0.1, vm.MinuteAngle, precision: 9);
+    }
+
+    [Fact]
+    public void AnalogSecondHandHidden_ForcesAZeroAngleAndMinuteCadence()
+    {
+        var clock = new FakeTimeProvider { UtcNow = new DateTimeOffset(2026, 1, 1, 3, 0, 30, TimeSpan.Zero) };
+        using var vm = Create(
+            new ClockWidgetConfig { Id = "c", ClockStyle = ClockStyle.Analog, ShowSecondHand = false },
+            clock);
+
+        Assert.False(vm.ShowSecondHand);
+        Assert.Equal(0d, vm.SecondAngle);
+        Assert.False(vm.RequiresPerSecond);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(0d, vm.SecondAngle);
+    }
+
+    [Fact]
+    public void ApplyConfig_SwitchesStyleAndSecondHandImmediately()
+    {
+        var clock = new FakeTimeProvider { UtcNow = new DateTimeOffset(2026, 1, 1, 6, 45, 30, TimeSpan.Zero) };
+        using var vm = Create(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24 }, clock);
+
+        Assert.True(vm.IsDigital);
+        Assert.Equal("06:45", vm.DisplayText);
+
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        vm.ApplyConfig(new ClockWidgetConfig { Id = "c", ClockStyle = ClockStyle.Analog });
+
+        Assert.True(vm.IsAnalog);
+        Assert.False(vm.IsDigital);
+        Assert.Equal(202.75, vm.HourAngle, precision: 9);
+        Assert.Equal(273d, vm.MinuteAngle, precision: 9);
+        Assert.Equal(180d, vm.SecondAngle, precision: 9);
+        Assert.True(vm.RequiresPerSecond);
+        Assert.Contains(nameof(ClockWidgetViewModel.IsAnalog), changed);
+        Assert.Contains(nameof(ClockWidgetViewModel.HourAngle), changed);
+
+        // The digital readout stays intact even while the analog face is active.
+        Assert.Equal("06:45", vm.DisplayText);
+
+        vm.ApplyConfig(new ClockWidgetConfig
+        {
+            Id = "c",
+            ClockStyle = ClockStyle.Analog,
+            ShowSecondHand = false,
+        });
+
+        Assert.False(vm.ShowSecondHand);
+        Assert.Equal(0d, vm.SecondAngle);
+        Assert.False(vm.RequiresPerSecond);
+
+        vm.ApplyConfig(new ClockWidgetConfig { Id = "c", ClockStyle = ClockStyle.Digital });
+        Assert.True(vm.IsDigital);
+    }
+
     [Fact]
     public void Time12Preset_AmPmDesignatorDoesNotForcePerSecond()
     {
@@ -178,6 +281,114 @@ public sealed class ClockWidgetTests
 
         Assert.Equal("12:00", vm.DisplayText);
         Assert.False(string.IsNullOrEmpty(vm.EffectiveFormat));
+    }
+
+    [Fact]
+    public void DisplayTextSplitsIntoHoursColonAndMinutes()
+    {
+        var clock = new FakeTimeProvider { UtcNow = Noon };
+        using var vm = Create(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24 }, clock);
+
+        Assert.Equal("12", vm.HoursText);
+        Assert.Equal(":", vm.ColonText);
+        Assert.Equal("00", vm.MinutesText);
+        Assert.Equal(vm.DisplayText, vm.HoursText + vm.ColonText + vm.MinutesText);
+
+        vm.ApplyConfig(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time12 });
+        Assert.Equal("00 PM", vm.MinutesText);
+        Assert.Equal(vm.DisplayText, vm.HoursText + vm.ColonText + vm.MinutesText);
+
+        // A colon-free format (date) renders as one run: hours carries the text, colon/minutes empty.
+        vm.ApplyConfig(new ClockWidgetConfig { Id = "c", Mode = ClockMode.DateLong });
+        Assert.Equal(string.Empty, vm.ColonText);
+        Assert.Equal(string.Empty, vm.MinutesText);
+        Assert.Equal(vm.DisplayText, vm.HoursText);
+    }
+
+    [Fact]
+    public void ColonDots_DefaultToTheMeasuredDigitDotSizeAt34DipAndScaleWithFontSize()
+    {
+        var clock = new FakeTimeProvider { UtcNow = Noon };
+        using var vm = Create(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24 }, clock);
+
+        Assert.Equal(34, vm.HeroFontSize);
+        Assert.Equal(34 * 0.072, vm.ColonDotDiameter, precision: 6);
+        Assert.Equal(34 * 0.33, vm.ColonDotGap, precision: 6);
+        Assert.Equal(34 * 0.62, vm.ColonSlotWidth, precision: 6);
+        Assert.True(vm.HasColon);
+
+        vm.ApplyConfig(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24, FontSize = 60 });
+
+        Assert.Equal(60, vm.HeroFontSize);
+        Assert.Equal(60 * 0.072, vm.ColonDotDiameter, precision: 6);
+        Assert.Equal(60 * 0.33, vm.ColonDotGap, precision: 6);
+        Assert.Equal(60 * 0.62, vm.ColonSlotWidth, precision: 6);
+
+        // Date-only formats have no colon, so the visual dots collapse.
+        vm.ApplyConfig(new ClockWidgetConfig { Id = "c", Mode = ClockMode.DateLong, FontSize = 60 });
+        Assert.False(vm.HasColon);
+    }
+
+    [Fact]
+    public void BlinkColon_DefaultsToTrueAndTogglesTheColonOncePerSecond()
+    {
+        var clock = new FakeTimeProvider { UtcNow = Noon };
+        using var vm = Create(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24 }, clock);
+
+        Assert.True(vm.BlinkColon);
+        Assert.True(vm.ColonVisible);
+        Assert.Equal(2, clock.ActiveTimerCount); // boundary timer + blink timer
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(vm.ColonVisible);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(vm.ColonVisible);
+    }
+
+    [Fact]
+    public void BlinkDisabled_DoesNotCreateABlinkTimerAndTheColonStaysVisible()
+    {
+        var clock = new FakeTimeProvider { UtcNow = Noon };
+        using var vm = Create(
+            new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24, BlinkColon = false },
+            clock);
+
+        Assert.False(vm.BlinkColon);
+        Assert.Equal(1, clock.ActiveTimerCount); // only the boundary timer
+
+        clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.True(vm.ColonVisible);
+    }
+
+    [Fact]
+    public void ApplyConfig_StartsAndStopsTheBlinkTimerLive()
+    {
+        var clock = new FakeTimeProvider { UtcNow = Noon };
+        using var vm = Create(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24 }, clock);
+        Assert.Equal(2, clock.ActiveTimerCount);
+
+        vm.ApplyConfig(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24, BlinkColon = false });
+        Assert.False(vm.BlinkColon);
+        Assert.Equal(1, clock.ActiveTimerCount);
+
+        vm.ApplyConfig(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24, BlinkColon = true });
+        Assert.True(vm.BlinkColon);
+        Assert.Equal(2, clock.ActiveTimerCount);
+    }
+
+    [Fact]
+    public void Dispose_StopsTheBlinkTimer()
+    {
+        var clock = new FakeTimeProvider { UtcNow = Noon };
+        var vm = Create(new ClockWidgetConfig { Id = "c", Mode = ClockMode.Time24 }, clock);
+        Assert.Equal(2, clock.ActiveTimerCount);
+
+        vm.Dispose();
+
+        Assert.Equal(0, clock.ActiveTimerCount);
+        clock.Advance(TimeSpan.FromSeconds(3));
+        Assert.True(vm.ColonVisible);
     }
 
     [Fact]

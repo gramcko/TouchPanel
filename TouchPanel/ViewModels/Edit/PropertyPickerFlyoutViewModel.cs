@@ -46,6 +46,9 @@ public enum PropertyPickerTarget
 
     /// <summary>The toggle's on-state icon colour.</summary>
     OnIconColor,
+
+    /// <summary>The Bar widget's segment fill colour.</summary>
+    BarColor,
 }
 
 /// <summary>
@@ -152,6 +155,7 @@ public sealed class PropertyPickerFlyoutViewModel : INotifyPropertyChanged
         PropertyPickerTarget.Background => "Background",
         PropertyPickerTarget.Accent => "Accent",
         PropertyPickerTarget.OnIconColor => "On icon colour",
+        PropertyPickerTarget.BarColor => "Bar colour",
         _ => string.Empty,
     };
 
@@ -430,6 +434,7 @@ public sealed class PropertyPickerFlyoutViewModel : INotifyPropertyChanged
         PropertyPickerTarget.Background => _editor.BackgroundText,
         PropertyPickerTarget.Accent => _editor.AccentText,
         PropertyPickerTarget.OnIconColor => _editor.OnIconColorText,
+        PropertyPickerTarget.BarColor => _editor.BarColorText,
         _ => null,
     };
 
@@ -439,6 +444,7 @@ public sealed class PropertyPickerFlyoutViewModel : INotifyPropertyChanged
         PropertyPickerTarget.Background => _editor.IsBackgroundInherited,
         PropertyPickerTarget.Accent => _editor.IsAccentInherited,
         PropertyPickerTarget.OnIconColor => _editor.IsOnIconColorInherited,
+        PropertyPickerTarget.BarColor => _editor.IsBarColorInherited,
         _ => true,
     };
 
@@ -458,6 +464,9 @@ public sealed class PropertyPickerFlyoutViewModel : INotifyPropertyChanged
             case PropertyPickerTarget.OnIconColor:
                 _editor.OnIconColorText = hex;
                 break;
+            case PropertyPickerTarget.BarColor:
+                _editor.BarColorText = hex;
+                break;
         }
     }
 
@@ -468,7 +477,8 @@ public sealed class PropertyPickerFlyoutViewModel : INotifyPropertyChanged
         target is PropertyPickerTarget.Foreground
             or PropertyPickerTarget.Background
             or PropertyPickerTarget.Accent
-            or PropertyPickerTarget.OnIconColor;
+            or PropertyPickerTarget.OnIconColor
+            or PropertyPickerTarget.BarColor;
 
     private void RaiseTargetProperties()
     {

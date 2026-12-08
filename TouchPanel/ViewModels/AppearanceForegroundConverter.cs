@@ -16,14 +16,15 @@ public sealed class AppearanceForegroundConverter : IMultiValueConverter
     /// <inheritdoc/>
     public object? Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (values.Length > 0 && values[0] is Brush overrideBrush)
+        // The first supplied brush wins (override → secondary override → theme fallback). The Bar
+        // widget passes BarBrush then AccentBrush then the theme accent so an explicit bar colour
+        // overrides both the per-widget accent and the theme default.
+        foreach (var value in values)
         {
-            return overrideBrush;
-        }
-
-        if (values.Length > 1 && values[1] is Brush fallback)
-        {
-            return fallback;
+            if (value is Brush brush)
+            {
+                return brush;
+            }
         }
 
         return DependencyProperty.UnsetValue;

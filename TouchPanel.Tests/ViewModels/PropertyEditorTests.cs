@@ -512,6 +512,42 @@ public sealed class PropertyEditorTests
     }
 
     [Fact]
+    public void ClockStyleAndSecondHand_ApplyLiveAndUndoAsOneStepPerChange()
+    {
+        var context = CreateContext(Clock("c1"));
+        context.EnterSelect();
+        var editor = context.Editor;
+
+        Assert.True(editor.HasClockStyle);
+        Assert.False(editor.IsAnalogClock);
+        Assert.Equal(ClockStyle.Digital, editor.SelectedClockStyle);
+        Assert.Contains(ClockStyle.Analog, editor.ClockStyleOptions);
+        Assert.Equal(0, context.Service.UndoDepth);
+
+        editor.SelectedClockStyle = ClockStyle.Analog;
+
+        Assert.Equal(ClockStyle.Analog, ((ClockWidgetConfig)context.Config.Pages[0].Widgets[0]).ClockStyle);
+        Assert.True(editor.IsAnalogClock);
+        Assert.True(Assert.IsType<ClockWidgetViewModel>(context.Widgets[0]).IsAnalog);
+        Assert.True(context.Service.IsDirty);
+        Assert.Equal(1, context.Service.UndoDepth);
+
+        Assert.True(editor.ShowSecondHand);
+        editor.ShowSecondHand = false;
+
+        Assert.False(((ClockWidgetConfig)context.Config.Pages[0].Widgets[0]).ShowSecondHand);
+        Assert.False(Assert.IsType<ClockWidgetViewModel>(context.Widgets[0]).ShowSecondHand);
+        Assert.Equal(2, context.Service.UndoDepth);
+
+        Assert.True(context.Service.TryUndo());
+        Assert.True(((ClockWidgetConfig)context.Config.Pages[0].Widgets[0]).ShowSecondHand);
+        Assert.Equal(ClockStyle.Analog, ((ClockWidgetConfig)context.Config.Pages[0].Widgets[0]).ClockStyle);
+
+        Assert.True(context.Service.TryUndo());
+        Assert.Equal(ClockStyle.Digital, ((ClockWidgetConfig)context.Config.Pages[0].Widgets[0]).ClockStyle);
+    }
+
+    [Fact]
     public void ClockFormatOverMaxLength_IsBlockedWithFeedbackAndNoMutation()
     {
         var context = CreateContext(Clock("c1"));

@@ -50,6 +50,10 @@
   <ItemGroup>
     <!-- Pack URI resource for Window.Icon (pack://application:,,,/TouchPanel;component/Assets/...). -->
     <Resource Include="Assets\touchpanel.ico" />
+
+    <!-- Embedded OFL typography for the Nothing themes. Referenced by family name with
+         pack://application:,,,/TouchPanel;component/Fonts/#<Family> (see Fonts/README.md). -->
+    <Resource Include="Fonts\*.ttf" />
   </ItemGroup>
 
 </Project>

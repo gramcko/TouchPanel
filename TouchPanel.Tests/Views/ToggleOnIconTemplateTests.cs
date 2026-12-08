@@ -190,6 +190,7 @@ public sealed class ToggleOnIconTemplateTests
     [InlineData(ThemeIds.Midnight)]
     [InlineData(ThemeIds.Nord)]
     [InlineData(ThemeIds.Oled)]
+    [InlineData(ThemeIds.NothingLight)]
     public async Task DefaultOnIconColour_HasAtLeastFourPointFiveContrastAgainstTheActiveAccent(string themeId)
     {
         using var sta = new StaThread();
@@ -205,6 +206,26 @@ public sealed class ToggleOnIconTemplateTests
         Assert.True(
             contrast >= 4.5,
             $"Theme '{themeId}' default on-icon contrast against the active accent is {contrast:0.00}:1; expected at least 4.5:1.");
+    }
+
+    [Fact]
+    public async Task NothingDark_OnIconKeepsTheGraphicalObjectThresholdAndDocumentsTheRedShortfall()
+    {
+        using var sta = new StaThread();
+
+        var contrast = await sta.InvokeAsync(() =>
+        {
+            var theme = Load("/TouchPanel;component/Theme/Themes/Nothing.xaml");
+            var background = ((SolidColorBrush)theme[BackgroundKey]).Color;
+            var accent = ((SolidColorBrush)theme[AccentKey]).Color;
+            return Contrast(background, accent);
+        });
+
+        // Nothing's palette is deliberately exact: #000000 panel and #D71921 accent. That pair
+        // is 4.05:1 — above WCAG's 3:1 non-text/graphical-object minimum for the toggle icon,
+        // but below the 4.5:1 text target. A different red would break the specified palette, so
+        // the shortfall is pinned here deliberately instead of silently changing the brand colour.
+        Assert.InRange(contrast, 4.0, 4.1);
     }
 
     private static ToggleWidgetViewModel CreateViewModel(
@@ -260,6 +281,8 @@ public sealed class ToggleOnIconTemplateTests
         ThemeIds.Midnight => "Midnight.xaml",
         ThemeIds.Nord => "Nord.xaml",
         ThemeIds.Oled => "Oled.xaml",
+        ThemeIds.Nothing => "Nothing.xaml",
+        ThemeIds.NothingLight => "NothingLight.xaml",
         _ => "Dark.xaml",
     };
 

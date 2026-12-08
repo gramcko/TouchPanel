@@ -84,6 +84,87 @@ public sealed class ThemeDictionaryTests
         });
     }
 
+    [Fact]
+    public async Task BuiltInThemes_DefineIdenticalKeySets()
+    {
+        using var sta = new StaThread();
+
+        await sta.InvokeAsync(() =>
+        {
+            var expected = CollectKeys(Load("/TouchPanel;component/Theme/Themes/Dark.xaml"));
+
+            // 9 colors + 9 brushes + 4 theme-scoped font families + 2 dot weights + DotIcons + ThemeId.
+            Assert.Equal(26, expected.Count);
+
+            foreach (var themeId in ThemeIds.All)
+            {
+                var actual = CollectKeys(LoadTheme(themeId));
+                Assert.Equal(expected, actual);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(ThemeIds.Nothing)]
+    [InlineData(ThemeIds.NothingLight)]
+    public async Task NothingPalettes_KeepTextAndErrorReadable(string themeId)
+    {
+        using var sta = new StaThread();
+
+        await sta.InvokeAsync(() =>
+        {
+            var theme = LoadTheme(themeId);
+            var background = (Color)theme["PanelBackgroundColor"];
+            var foreground = (Color)theme["PanelForegroundColor"];
+            var muted = (Color)theme["PanelDisabledForegroundColor"];
+            var accent = (Color)theme["PanelAccentColor"];
+            var error = (Color)theme["WidgetErrorColor"];
+
+            Assert.True(
+                Contrast(foreground, background) >= 4.5,
+                $"Theme '{themeId}' foreground/background contrast is {Contrast(foreground, background):0.00}:1.");
+            Assert.True(
+                Contrast(error, background) >= 4.5,
+                $"Theme '{themeId}' error/background contrast is {Contrast(error, background):0.00}:1.");
+            Assert.True(
+                Contrast(muted, background) >= 3.0,
+                $"Theme '{themeId}' muted/background contrast is {Contrast(muted, background):0.00}:1.");
+
+            // The toggle's on-icon default is PanelBackground over PanelAccent. Both new themes
+            // use the exact Nothing red #D71921. Against true black that is 4.05:1: above the 3:1
+            // WCAG non-text/graphical-object threshold, but just under the 4.5:1 text target.
+            // NothingLight's warm panel reaches 4.70:1.
+            var accentContrast = Contrast(background, accent);
+            var minimum = themeId == ThemeIds.Nothing ? 4.0 : 4.5;
+            Assert.True(
+                accentContrast >= minimum,
+                $"Theme '{themeId}' toggle on-icon contrast is {accentContrast:0.00}:1.");
+        });
+    }
+
+    private static SortedSet<string> CollectKeys(ResourceDictionary dictionary)
+    {
+        var keys = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var key in dictionary.Keys)
+        {
+            keys.Add(key?.ToString() ?? string.Empty);
+        }
+
+        foreach (var merged in dictionary.MergedDictionaries)
+        {
+            keys.UnionWith(CollectKeys(merged));
+        }
+
+        return keys;
+    }
+
+    private static double Contrast(Color first, Color second)
+    {
+        var lighter = Math.Max(RelativeLuminance(first), RelativeLuminance(second));
+        var darker = Math.Min(RelativeLuminance(first), RelativeLuminance(second));
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
     private static ResourceDictionary LoadTheme(string themeId)
     {
         Assert.True(ThemeIds.TryGetResourceUri(themeId, out var uri));

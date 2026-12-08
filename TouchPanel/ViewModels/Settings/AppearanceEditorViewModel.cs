@@ -37,6 +37,8 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
     private string? _lastIconPack;
     private string? _lastPageTransition;
     private string? _lastAccent;
+    private bool _selectedShowPageCounter;
+    private bool _lastShowPageCounter;
     private bool _isBusy;
     private bool _applying;
     private string? _statusMessage;
@@ -51,8 +53,9 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
     /// <param name="current">Returns the currently running appearance section; must not be <see langword="null"/>.</param>
     /// <param name="logger">Logger for summary-only messages; defaults to the global Serilog logger.</param>
     /// <param name="currentWindow">
-    /// Returns the currently running window section so the page-transition dropdown seeds from the
-    /// live value (user-requested addition); <see langword="null"/> seeds the documented default.
+    /// Returns the currently running window section so the page-transition dropdown and the pager
+    /// counter checkbox seed from the live values (user-requested additions); <see langword="null"/>
+    /// seeds the documented defaults.
     /// </param>
     /// <exception cref="ArgumentNullException">Thrown when a required dependency is <see langword="null"/>.</exception>
     public AppearanceEditorViewModel(
@@ -74,9 +77,11 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
         _lastIconPack = IconPackIds.Normalize(appearance.IconPack);
         _lastAccent = string.IsNullOrWhiteSpace(appearance.AccentColor) ? null : appearance.AccentColor;
         _lastPageTransition = PageTransitionModes.Normalize(currentWindow?.Invoke()?.PageTransition);
+        _lastShowPageCounter = currentWindow?.Invoke()?.ShowPageCounter ?? true;
         _selectedTheme = _lastTheme;
         _selectedIconPack = _lastIconPack;
         _selectedPageTransition = _lastPageTransition;
+        _selectedShowPageCounter = _lastShowPageCounter;
         _appliedAccent = _lastAccent;
         _accentText = _lastAccent ?? string.Empty;
 
@@ -114,6 +119,23 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
         {
             var normalized = PageTransitionModes.Normalize(value);
             if (SetField(ref _selectedPageTransition, normalized))
+            {
+                _ = ApplySelectionAsync();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether the numeric pager counter is shown; a change applies immediately through
+    /// the shared single-writer settings path (user-requested addition). The per-page dots are never
+    /// hidden by this option. A failed apply reverts the checkbox to the last applied value.
+    /// </summary>
+    public bool ShowPageCounter
+    {
+        get => _selectedShowPageCounter;
+        set
+        {
+            if (SetField(ref _selectedShowPageCounter, value))
             {
                 _ = ApplySelectionAsync();
             }
@@ -224,7 +246,7 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
 
         AccentError = null;
         _appliedAccent = normalized;
-        await ApplyAsync(_selectedTheme, _selectedIconPack, normalized, _selectedPageTransition).ConfigureAwait(true);
+        await ApplyAsync(_selectedTheme, _selectedIconPack, normalized, _selectedPageTransition, _selectedShowPageCounter).ConfigureAwait(true);
     }
 
     private async Task ClearAccentAsync()
@@ -232,11 +254,11 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
         AccentError = null;
         SetField(ref _accentText, string.Empty, nameof(AccentText));
         _appliedAccent = null;
-        await ApplyAsync(_selectedTheme, _selectedIconPack, accent: null, _selectedPageTransition).ConfigureAwait(true);
+        await ApplyAsync(_selectedTheme, _selectedIconPack, accent: null, _selectedPageTransition, _selectedShowPageCounter).ConfigureAwait(true);
     }
 
     private Task ApplySelectionAsync() =>
-        ApplyAsync(_selectedTheme, _selectedIconPack, _appliedAccent, _selectedPageTransition);
+        ApplyAsync(_selectedTheme, _selectedIconPack, _appliedAccent, _selectedPageTransition, _selectedShowPageCounter);
 
     /// <summary>
     /// Test seam (M3-RF-850): validates and applies the accent color field. The
@@ -254,7 +276,12 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
     /// <returns>A task that completes when the apply attempt finished.</returns>
     internal Task ApplySelectionInternalAsync() => ApplySelectionAsync();
 
-    private async Task ApplyAsync(string theme, string iconPack, string? accent, string pageTransition)
+    private async Task ApplyAsync(
+        string theme,
+        string iconPack,
+        string? accent,
+        string pageTransition,
+        bool showPageCounter)
     {
         if (_applying)
         {
@@ -265,7 +292,8 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
         if (string.Equals(theme, _lastTheme, StringComparison.Ordinal)
             && string.Equals(iconPack, _lastIconPack, StringComparison.Ordinal)
             && string.Equals(accent, _lastAccent, StringComparison.Ordinal)
-            && string.Equals(pageTransition, _lastPageTransition, StringComparison.Ordinal))
+            && string.Equals(pageTransition, _lastPageTransition, StringComparison.Ordinal)
+            && showPageCounter == _lastShowPageCounter)
         {
             return;
         }
@@ -282,7 +310,12 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
             };
 
             var result = await _settings
-                .ApplyAsync(new SettingsChange { Appearance = next, PageTransition = pageTransition })
+                .ApplyAsync(new SettingsChange
+                {
+                    Appearance = next,
+                    PageTransition = pageTransition,
+                    ShowPageCounter = showPageCounter,
+                })
                 .ConfigureAwait(true);
 
             if (result.Succeeded)
@@ -291,6 +324,7 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
                 _lastIconPack = iconPack;
                 _lastAccent = accent;
                 _lastPageTransition = pageTransition;
+                _lastShowPageCounter = showPageCounter;
                 SetStatus("Appearance applied.", isError: false);
             }
             else
@@ -320,6 +354,7 @@ public sealed class AppearanceEditorViewModel : INotifyPropertyChanged
             ref _selectedPageTransition,
             _lastPageTransition ?? PageTransitionModes.Default,
             nameof(SelectedPageTransition));
+        SetField(ref _selectedShowPageCounter, _lastShowPageCounter, nameof(ShowPageCounter));
         _appliedAccent = _lastAccent;
         SetField(ref _accentText, _lastAccent ?? string.Empty, nameof(AccentText));
     }

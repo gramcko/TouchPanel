@@ -72,6 +72,7 @@ public sealed class PropertyEditorViewModel : INotifyPropertyChanged, INumericFi
     private string _backgroundText = string.Empty;
     private string _accentText = string.Empty;
     private string _onIconColorText = string.Empty;
+    private string _barColorText = string.Empty;
     private string _fontSizeText = string.Empty;
     private string _opacityText = string.Empty;
     private string _formatText = string.Empty;
@@ -219,6 +220,7 @@ public sealed class PropertyEditorViewModel : INotifyPropertyChanged, INumericFi
         _backgroundText = config.Background ?? _themeDefaults.Background;
         _accentText = config.Accent ?? _themeDefaults.Accent;
         _onIconColorText = config is ToggleWidgetConfig { OnIconColor: { } onIconColor } ? onIconColor : string.Empty;
+        _barColorText = config is BarWidgetConfig { BarColor: { } barColor } ? barColor : string.Empty;
         _fontSizeText = config.FontSize is double fontSize ? FormatNumber(fontSize) : FormatNumber(_themeDefaults.FontSize);
         _opacityText = config.Opacity is double opacity ? FormatNumber(opacity) : FormatNumber(_themeDefaults.Opacity);
 
@@ -747,6 +749,21 @@ public sealed class PropertyEditorViewModel : INotifyPropertyChanged, INumericFi
     /// <summary>Gets a value indicating whether the edited widget exposes a Clock custom format (M4-RF-432).</summary>
     public bool HasFormat => _config is ClockWidgetConfig;
 
+    /// <summary>Gets a value indicating whether the edited widget exposes the Clock colon-blink option.</summary>
+    public bool HasBlinkColon => _config is ClockWidgetConfig;
+
+    /// <summary>Gets a value indicating whether the edited widget exposes the analog/digital style picker.</summary>
+    public bool HasClockStyle => _config is ClockWidgetConfig;
+
+    /// <summary>
+    /// Gets a value indicating whether the analog-only second-hand option should be shown
+    /// (user-requested addition): only for a Clock currently in analog mode.
+    /// </summary>
+    public bool IsAnalogClock => _config is ClockWidgetConfig { ClockStyle: ClockStyle.Analog };
+
+    /// <summary>Gets a value indicating whether the edited widget exposes a per-bar fill colour.</summary>
+    public bool SupportsBarColor => _config is BarWidgetConfig;
+
     /// <summary>Gets a value indicating whether the edited widget exposes an ImageButton show-label flag (M4-RF-432).</summary>
     public bool HasShowLabel => _config is ImageButtonWidgetConfig;
 
@@ -826,6 +843,10 @@ public sealed class PropertyEditorViewModel : INotifyPropertyChanged, INumericFi
     /// <summary>Gets the selectable Clock display presets (the unknown sentinel is never offered).</summary>
     public IReadOnlyList<ClockMode> ModeOptions { get; } =
         [ClockMode.Time24, ClockMode.Time12, ClockMode.DateShort, ClockMode.DateLong, ClockMode.DateTime];
+
+    /// <summary>Gets the selectable Clock face styles (the unknown sentinel is never offered).</summary>
+    public IReadOnlyList<ClockStyle> ClockStyleOptions { get; } =
+        [ClockStyle.Digital, ClockStyle.Analog];
 
     /// <summary>
     /// Gets the built-in icon catalog offered by the picker (RF-043/M2-RF-435), headed by the
@@ -1317,6 +1338,52 @@ public sealed class PropertyEditorViewModel : INotifyPropertyChanged, INumericFi
     }
 
     /// <summary>
+    /// Gets or sets the Clock face style (user-requested addition). The unknown sentinel is never
+    /// offered and is ignored if assigned; a valid style is committed to the config, projected live
+    /// (the template switches face immediately), and marks the layout dirty as one undo step.
+    /// </summary>
+    public ClockStyle SelectedClockStyle
+    {
+        get => _config is ClockWidgetConfig clock && clock.ClockStyle != ClockStyle.Unknown
+            ? clock.ClockStyle
+            : ClockStyle.Digital;
+        set
+        {
+            if (_config is not ClockWidgetConfig clock
+                || value == ClockStyle.Unknown
+                || clock.ClockStyle == value)
+            {
+                return;
+            }
+
+            clock.ClockStyle = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsAnalogClock));
+            CommitConfig();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether the analog face shows its second hand (user-requested addition). The
+    /// change is committed to the config, projected live, and marks the layout dirty as one undo step.
+    /// </summary>
+    public bool ShowSecondHand
+    {
+        get => _config is ClockWidgetConfig { ShowSecondHand: true };
+        set
+        {
+            if (_config is not ClockWidgetConfig clock || clock.ShowSecondHand == value)
+            {
+                return;
+            }
+
+            clock.ShowSecondHand = value;
+            OnPropertyChanged();
+            CommitConfig();
+        }
+    }
+
+    /// <summary>
     /// Gets or sets the Clock custom format string (RF-046/M4-RF-432). An empty value clears the
     /// custom format so the <see cref="SelectedMode"/> preset applies. A non-empty value must be
     /// within <see cref="ClockWidgetConfig.MaxFormatLength"/> characters and format without throwing
@@ -1360,6 +1427,27 @@ public sealed class PropertyEditorViewModel : INotifyPropertyChanged, INumericFi
             }
 
             clock.Format = trimmed;
+            CommitConfig();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether the Clock blinks its colon once per second (user-requested addition).
+    /// The change is committed to the config, projected live (the timer starts/stops without a
+    /// rebuild), and marks the layout dirty.
+    /// </summary>
+    public bool BlinkColon
+    {
+        get => _config is ClockWidgetConfig { BlinkColon: true };
+        set
+        {
+            if (_config is not ClockWidgetConfig clock || clock.BlinkColon == value)
+            {
+                return;
+            }
+
+            clock.BlinkColon = value;
+            OnPropertyChanged();
             CommitConfig();
         }
     }
@@ -1659,17 +1747,65 @@ public sealed class PropertyEditorViewModel : INotifyPropertyChanged, INumericFi
             });
     }
 
+    /// <summary>
+    /// Gets or sets the optional per-bar segment fill colour (user-requested addition). An empty
+    /// value clears <see cref="BarWidgetConfig.BarColor"/> so the theme accent applies; a valid
+    /// <c>#RRGGBB</c>/<c>#AARRGGBB</c> value is normalized and committed.
+    /// </summary>
+    public string BarColorText
+    {
+        get => _barColorText;
+        set => ApplyColor(
+            ref _barColorText,
+            value,
+            () => (_config as BarWidgetConfig)?.BarColor,
+            string.Empty,
+            v =>
+            {
+                if (_config is BarWidgetConfig bar)
+                {
+                    bar.BarColor = v;
+                }
+            });
+    }
+
     /// <summary>Gets a value indicating whether the foreground uses the inherited theme default.</summary>
     public bool IsForegroundInherited => _config.Foreground is null;
 
     /// <summary>Gets a value indicating whether the background uses the inherited theme default.</summary>
     public bool IsBackgroundInherited => _config.Background is null;
 
+    /// <summary>
+    /// Gets or sets whether the widget surface is transparent (user-requested addition). When
+    /// <see langword="true"/> the effective background is the frozen transparent brush and the page
+    /// background shows through, even while a background colour is configured; clearing it restores
+    /// the configured colour (or the inherited theme default). The change applies live and is
+    /// recorded as one undo step through the shared property-edit path.
+    /// </summary>
+    public bool TransparentBackground
+    {
+        get => _config.TransparentBackground;
+        set
+        {
+            if (_config.TransparentBackground == value)
+            {
+                return;
+            }
+
+            _config.TransparentBackground = value;
+            OnPropertyChanged();
+            CommitConfig();
+        }
+    }
+
     /// <summary>Gets a value indicating whether the accent uses the inherited theme default.</summary>
     public bool IsAccentInherited => _config.Accent is null;
 
     /// <summary>Gets a value indicating whether the on-icon colour uses the contrasting theme default.</summary>
     public bool IsOnIconColorInherited => _config is not ToggleWidgetConfig { OnIconColor: not null };
+
+    /// <summary>Gets a value indicating whether the bar colour uses the theme accent (unset).</summary>
+    public bool IsBarColorInherited => _config is not BarWidgetConfig { BarColor: not null };
 
     /// <summary>
     /// Gets or sets the font-size override in DIPs (RF-043/M2-RF-436). While no override exists the

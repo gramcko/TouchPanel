@@ -55,6 +55,8 @@
                     </controls:WidgetIconPresenter>
                     <TextBlock x:Name="ButtonLabel"
                                Text="{Binding Label}"
+                               FontFamily="{DynamicResource DotFontFamily}"
+                               FontWeight="{DynamicResource DotCaptionWeight}"
                                FontSize="16"
                                HorizontalAlignment="Center"
                                Margin="0,2,0,0"

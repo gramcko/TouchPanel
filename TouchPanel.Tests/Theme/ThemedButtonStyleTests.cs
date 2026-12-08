@@ -20,7 +20,7 @@ namespace TouchPanel.Tests.Theme;
 /// and border, rounded corners, no stock chrome) in every built-in theme;</item>
 /// <item>the hover trigger paints <c>WidgetPressedBrush</c> with the accent border, the pressed
 /// trigger one step darker, and the disabled trigger the disabled surface/foreground;</item>
-/// <item>the theme foreground stays readable on the hover and pressed surfaces in all six themes;</item>
+/// <item>the theme foreground stays readable on the hover and pressed surfaces in all built-in themes;</item>
 /// <item>the About buttons (both the raised and the link style) build on that shared style, and a
 /// hovered link switches to the theme foreground so the accent cannot fall below ~3:1;</item>
 /// <item>the pre-existing explicit button styles keep their own themed templates (no regression to
@@ -37,6 +37,8 @@ public sealed class ThemedButtonStyleTests
     [InlineData(ThemeIds.Midnight)]
     [InlineData(ThemeIds.Nord)]
     [InlineData(ThemeIds.Oled)]
+    [InlineData(ThemeIds.Nothing)]
+    [InlineData(ThemeIds.NothingLight)]
     public async Task ImplicitButtonStyle_ReplacesStockChrome_WithTheThemeSurface(string themeId)
     {
         using var sta = new StaThread();
@@ -141,6 +143,8 @@ public sealed class ThemedButtonStyleTests
     [InlineData(ThemeIds.Midnight)]
     [InlineData(ThemeIds.Nord)]
     [InlineData(ThemeIds.Oled)]
+    [InlineData(ThemeIds.Nothing)]
+    [InlineData(ThemeIds.NothingLight)]
     public async Task HoverAndPressedSurfaces_KeepTheThemeForegroundReadable(string themeId)
     {
         using var sta = new StaThread();

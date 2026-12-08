@@ -155,6 +155,14 @@ public sealed class WindowConfig
     public bool AlwaysOnTop { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the pager shows the numeric page counter
+    /// (<c>n / N</c>) next to the per-page dots; defaults to <see langword="true"/> (additive under
+    /// schema v4). A missing property keeps the previous always-visible behaviour. The dots stay
+    /// visible either way, so the current page is always indicated.
+    /// </summary>
+    public bool ShowPageCounter { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the normal-mode page-change animation (user-requested addition, additive under
     /// schema v4): one of <see cref="PageTransitionModes.All"/> compared case-insensitively. A
     /// missing or explicit JSON null is normalized to <see cref="PageTransitionModes.Default"/>

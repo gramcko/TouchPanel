@@ -32,6 +32,8 @@ public sealed class ScrollBarStyleTests
     [InlineData(ThemeIds.Midnight)]
     [InlineData(ThemeIds.Nord)]
     [InlineData(ThemeIds.Oled)]
+    [InlineData(ThemeIds.Nothing)]
+    [InlineData(ThemeIds.NothingLight)]
     public async Task ScrollViewer_AppliesImplicitThemeScrollBars_InBothOrientations(string themeId)
     {
         using var sta = new StaThread();
@@ -107,6 +109,7 @@ public sealed class ScrollBarStyleTests
     [Theory]
     [InlineData(ThemeIds.Light)]
     [InlineData(ThemeIds.HighContrast)]
+    [InlineData(ThemeIds.Nothing)]
     public async Task ThemeSwap_ReResolvesRealizedScrollBarBrushes(string targetThemeId)
     {
         using var sta = new StaThread();

@@ -30,6 +30,8 @@
                 <TextBlock x:Name="LabelText"
                            Text="{Binding Label}"
                            Style="{StaticResource TouchLabelTextStyle}"
+                           FontFamily="{DynamicResource DotFontFamily}"
+                           FontWeight="{DynamicResource DotLabelWeight}"
                            Tag="{DynamicResource PanelForegroundBrush}"
                            FontSize="{Binding FontSize, TargetNullValue=22}"
                            VerticalAlignment="Center">

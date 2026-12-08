@@ -54,6 +54,8 @@
                     </controls:WidgetIconPresenter>
                     <TextBlock x:Name="ButtonLabel"
                                Text="{Binding Label}"
+                               FontFamily="{DynamicResource DotFontFamily}"
+                               FontWeight="{DynamicResource DotCaptionWeight}"
                                FontSize="{Binding FontSize, TargetNullValue=20}"
                                VerticalAlignment="Center" />
                 </StackPanel>

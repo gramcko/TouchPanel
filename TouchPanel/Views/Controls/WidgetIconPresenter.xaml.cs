@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace TouchPanel.Views.Controls;
 
@@ -33,6 +35,23 @@ public partial class WidgetIconPresenter : UserControl
 
     /// <summary>Fallback stroke width in viewbox units when a stroked icon omits a positive value.</summary>
     public const double DefaultStrokeUnits = 2d;
+
+    /// <summary>Dots per side of the Nothing dot-matrix rendering (an 11x11 grid).</summary>
+    public const int DotGridSize = DotPatternBuilder.DefaultGridSize;
+
+    /// <summary>Minimum cell coverage for a dot (28%).</summary>
+    public const double DotCoverageThreshold = DotPatternBuilder.DefaultThreshold;
+
+    /// <summary>Supersampling factor used when rasterizing the smooth icon for coverage sampling.</summary>
+    internal const double DotSupersample = 4d;
+
+    /// <summary>Upper bound on cached patterns per presenter; icons alternate rarely, this is ample.</summary>
+    private const int MaxCachedPatterns = 8;
+
+    private const string Mdl2FontName = "Segoe MDL2 Assets";
+
+    private readonly Dictionary<string, DotPatternSample> _dotPatterns = new(StringComparer.Ordinal);
+    private int _dotPatternSampleCount;
 
     /// <summary>Identifies the <see cref="Glyph"/> dependency property.</summary>
     public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(
@@ -69,10 +88,25 @@ public partial class WidgetIconPresenter : UserControl
         typeof(WidgetIconPresenter),
         new PropertyMetadata(20d, OnVisualChanged));
 
+    /// <summary>Identifies the <see cref="DotIcons"/> dependency property.</summary>
+    public static readonly DependencyProperty DotIconsProperty = DependencyProperty.Register(
+        nameof(DotIcons),
+        typeof(bool),
+        typeof(WidgetIconPresenter),
+        new PropertyMetadata(false, OnVisualChanged));
+
     /// <summary>Initializes a new instance of the <see cref="WidgetIconPresenter"/> class.</summary>
     public WidgetIconPresenter()
     {
         InitializeComponent();
+
+        // Theme-scoped flag (Nothing themes only). A dynamic reference lets a live theme swap flip
+        // the rendering without recreating the presenter; a missing key simply leaves the DP default
+        // (false = smooth icons) and never throws.
+        SetResourceReference(DotIconsProperty, "DotIcons");
+
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
         UpdateVisual();
     }
 
@@ -129,25 +163,47 @@ public partial class WidgetIconPresenter : UserControl
         set => SetValue(IconSizeProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets whether the icon renders as the Nothing dot-matrix variant instead of the smooth
+    /// glyph/vector. Bound to the theme-scoped <c>DotIcons</c> flag; a missing resource keeps the
+    /// default <see langword="false"/> (smooth) and never throws.
+    /// </summary>
+    public bool DotIcons
+    {
+        get => (bool)GetValue(DotIconsProperty);
+        set => SetValue(DotIconsProperty, value);
+    }
+
+    /// <summary>Gets the number of actual icon rasterizations performed (cache misses); used by tests.</summary>
+    internal int DotPatternSampleCount => _dotPatternSampleCount;
+
+    /// <summary>Gets the number of cached dot patterns currently held; used by tests.</summary>
+    internal int DotPatternCacheCount => _dotPatterns.Count;
+
+    /// <summary>Gets the dot layer for assertions about the rendered pattern; used by tests.</summary>
+    internal DotMatrixIcon? DotMatrixForTest => DotMatrix;
+
     private static void OnVisualChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((WidgetIconPresenter)d).UpdateVisual();
 
     private void UpdateVisual()
     {
-        if (GlyphText is null || VectorPath is null || StrokePath is null || IconBox is null)
+        if (GlyphText is null || VectorPath is null || StrokePath is null || IconBox is null || DotMatrix is null)
         {
             // The change callback can run from a property set before InitializeComponent.
             return;
         }
 
         var size = double.IsFinite(IconSize) && IconSize > 0 ? IconSize : 20d;
+        var dotIcons = DotIcons;
+        var hasGlyph = !string.IsNullOrEmpty(Glyph);
 
         IconBox.Width = size;
         IconBox.Height = size;
 
         GlyphText.FontSize = size;
         GlyphText.Text = Glyph ?? string.Empty;
-        GlyphText.Visibility = string.IsNullOrEmpty(Glyph) ? Visibility.Collapsed : Visibility.Visible;
+        GlyphText.Visibility = !dotIcons && hasGlyph ? Visibility.Visible : Visibility.Collapsed;
 
         Geometry? geometry = null;
         if (!string.IsNullOrEmpty(PathData))
@@ -168,13 +224,15 @@ public partial class WidgetIconPresenter : UserControl
 
         // Filled vector (brand icons): unchanged 82% inset, filled with the widget foreground.
         VectorPath.Data = useStroke ? null : geometry;
-        VectorPath.Visibility = geometry is null || useStroke ? Visibility.Collapsed : Visibility.Visible;
+        VectorPath.Visibility = !dotIcons && geometry is not null && !useStroke
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         VectorPath.Width = size * VectorScale;
         VectorPath.Height = size * VectorScale;
 
         // Line-art vector: full box, explicit stroke and thickness scaled to the icon size.
         StrokePath.Data = useStroke ? geometry : null;
-        StrokePath.Visibility = useStroke ? Visibility.Visible : Visibility.Collapsed;
+        StrokePath.Visibility = !dotIcons && useStroke ? Visibility.Visible : Visibility.Collapsed;
         StrokePath.Width = size;
         StrokePath.Height = size;
         if (useStroke)
@@ -191,5 +249,197 @@ public partial class WidgetIconPresenter : UserControl
         {
             StrokePath.StrokeThickness = 0;
         }
+
+        // Nothing dot-matrix variant: the smooth rendering is hidden and the sampled pattern is
+        // drawn in the same square box. A colour-only change never reaches this branch, so existing
+        // dots simply repaint with the new foreground brush.
+        DotMatrix.Width = size;
+        DotMatrix.Height = size;
+        if (dotIcons)
+        {
+            var sample = GetDotPattern(size);
+            DotMatrix.Pattern = sample.Pattern;
+            DotMatrix.Coverage = sample.Coverage;
+            DotMatrix.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DotMatrix.Pattern = null;
+            DotMatrix.Coverage = null;
+            DotMatrix.Visibility = Visibility.Collapsed;
+        }
     }
+
+    private DotPatternSample GetDotPattern(double size)
+    {
+        var key = DotPatternKey(size);
+        if (_dotPatterns.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        var sample = SampleDotPattern(size);
+        _dotPatternSampleCount++;
+
+        if (_dotPatterns.Count >= MaxCachedPatterns)
+        {
+            _dotPatterns.Clear();
+        }
+
+        _dotPatterns[key] = sample;
+        return sample;
+    }
+
+    private string DotPatternKey(double size)
+    {
+        var units = double.IsFinite(StrokeUnits) && StrokeUnits > 0 ? StrokeUnits : DefaultStrokeUnits;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Glyph}\u001f{PathData}\u001f{(Stroke ? 's' : 'f')}\u001f{units:0.###}\u001f{size:0.###}");
+    }
+
+    private DotPatternSample SampleDotPattern(double size)
+    {
+        // Small supersampled offscreen raster of exactly the current icon rendering. The bitmap is
+        // discarded immediately; only the compact on/off pattern and its per-cell coverage are cached.
+        var pixels = Math.Clamp((int)Math.Ceiling(size * DotSupersample), 16, 384);
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            context.PushTransform(new ScaleTransform(pixels / size, pixels / size));
+            DrawDotSource(context, size);
+            context.Pop();
+        }
+
+        var bitmap = new RenderTargetBitmap(pixels, pixels, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+
+        var stride = pixels * 4;
+        var bgra = new byte[pixels * pixels * 4];
+        bitmap.CopyPixels(bgra, stride, 0);
+
+        var alpha = new byte[pixels * pixels];
+        for (var index = 0; index < alpha.Length; index++)
+        {
+            alpha[index] = bgra[(index * 4) + 3];
+        }
+
+        var coverage = DotPatternBuilder.MeasureCoverage(alpha, pixels, pixels, DotGridSize);
+        var pattern = DotPatternBuilder.Build(coverage, DotGridSize, DotCoverageThreshold);
+        return new DotPatternSample(pattern, coverage);
+    }
+
+    private void DrawDotSource(DrawingContext context, double size)
+    {
+        if (!string.IsNullOrEmpty(Glyph))
+        {
+            var typeface = new Typeface(
+                new FontFamily(Mdl2FontName),
+                FontStyles.Normal,
+                FontWeights.Normal,
+                FontStretches.Normal);
+            var text = new FormattedText(
+                Glyph,
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                typeface,
+                size,
+                Brushes.White,
+                pixelsPerDip: 1.0);
+
+            // Match the TextBlock layout: centre the formatted line box in the square glyph box.
+            context.DrawText(
+                text,
+                new Point((size - text.Width) / 2d, (size - text.Height) / 2d));
+        }
+
+        if (!TryParseGeometry(PathData, out var geometry))
+        {
+            return;
+        }
+
+        var bounds = geometry.Bounds;
+        if (bounds.IsEmpty || bounds.Width <= 0d || bounds.Height <= 0d)
+        {
+            return;
+        }
+
+        if (Stroke)
+        {
+            var scale = Math.Min(size / bounds.Width, size / bounds.Height);
+            var units = double.IsFinite(StrokeUnits) && StrokeUnits > 0 ? StrokeUnits : DefaultStrokeUnits;
+
+            // Path.StrokeThickness is applied after the uniform stretch, so convert the requested
+            // output width back into the geometry's pre-transform units.
+            var pen = new Pen(Brushes.White, size * (units / StrokeViewbox) / scale)
+            {
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round,
+                LineJoin = PenLineJoin.Round,
+            };
+
+            context.PushTransform(CreateCenteredTransform(bounds, scale, size));
+            context.DrawGeometry(brush: null, pen, geometry);
+            context.Pop();
+            return;
+        }
+
+        var target = size * VectorScale;
+        var filledScale = Math.Min(target / bounds.Width, target / bounds.Height);
+        context.PushTransform(CreateCenteredTransform(bounds, filledScale, size));
+        context.DrawGeometry(Brushes.White, pen: null, geometry);
+        context.Pop();
+    }
+
+    private static Transform CreateCenteredTransform(Rect bounds, double scale, double boxSize) =>
+        new MatrixTransform(
+            scale,
+            0d,
+            0d,
+            scale,
+            ((boxSize - (bounds.Width * scale)) / 2d) - (bounds.X * scale),
+            ((boxSize - (bounds.Height * scale)) / 2d) - (bounds.Y * scale));
+
+    private static bool TryParseGeometry(string? pathData, out Geometry geometry)
+    {
+        geometry = null!;
+        if (string.IsNullOrEmpty(pathData))
+        {
+            return false;
+        }
+
+        try
+        {
+            geometry = Geometry.Parse(pathData);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        // A control that was unloaded had its pattern cache cleared; rebuild it for the live theme.
+        if (DotIcons)
+        {
+            UpdateVisual();
+        }
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        // Release the cached patterns with the control (page cache eviction/discard); disposed pages
+        // must not keep icon rasters or patterns alive.
+        _dotPatterns.Clear();
+        if (DotMatrix is not null)
+        {
+            DotMatrix.Pattern = null;
+            DotMatrix.Coverage = null;
+        }
+    }
+
+    /// <summary>One cached sampling result: the on/off mask and the per-cell coverage behind it.</summary>
+    private sealed record DotPatternSample(bool[] Pattern, double[] Coverage);
 }

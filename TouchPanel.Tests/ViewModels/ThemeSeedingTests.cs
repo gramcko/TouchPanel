@@ -24,6 +24,8 @@ public sealed class ThemeSeedingTests
     [InlineData(ThemeIds.Midnight)]
     [InlineData(ThemeIds.Nord)]
     [InlineData(ThemeIds.Oled)]
+    [InlineData(ThemeIds.Nothing)]
+    [InlineData(ThemeIds.NothingLight)]
     public void AddedWidget_IsSeededFromTheActiveTheme(string themeId)
     {
         var context = CreateContext(themeId);

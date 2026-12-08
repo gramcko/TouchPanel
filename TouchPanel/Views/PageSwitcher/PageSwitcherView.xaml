@@ -55,8 +55,9 @@
                 <Setter Property="Background" Value="{DynamicResource WidgetSurfaceBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource WidgetBorderBrush}" />
                 <Setter Property="BorderThickness" Value="2" />
+                <Setter Property="FontFamily" Value="{DynamicResource DotFontFamily}" />
                 <Setter Property="FontSize" Value="15" />
-                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="FontWeight" Value="{DynamicResource DotCaptionWeight}" />
                 <Setter Property="Focusable" Value="False" />
                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
 
@@ -177,10 +178,12 @@
                 <TextBlock x:Name="PageIndicatorText"
                            Text="{Binding PageIndicatorText}"
                            Margin="10,0,0,0"
+                           FontFamily="{DynamicResource DotFontFamily}"
                            FontSize="14"
-                           FontWeight="SemiBold"
+                           FontWeight="{DynamicResource DotCaptionWeight}"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource PanelForegroundBrush}"
+                           Visibility="{Binding ShowPageCounter, Converter={StaticResource PageSwitcherVisibilityConverter}, FallbackValue=Visible}"
                            IsHitTestVisible="False" />
             </StackPanel>
         </Border>

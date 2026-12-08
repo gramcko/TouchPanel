@@ -853,6 +853,18 @@ public static class ConfigValidator
         CultureInfo clockCulture,
         List<ConfigDiagnostic> diagnostics)
     {
+        // User-requested analog style: the lenient reader maps an unrecognized JSON value to the
+        // ClockStyle sentinel; normalize it to the documented digital default with a warning
+        // (config.widget.clock.style) so a single bad value stays an entry-level problem (no schema
+        // bump).
+        if (clock.ClockStyle == ClockStyle.Unknown || !Enum.IsDefined(clock.ClockStyle))
+        {
+            clock.ClockStyle = ClockStyle.Digital;
+            diagnostics.Add(ConfigDiagnostic.Warning(
+                "config.widget.clock.style",
+                $"Clock '{clock.Id}' had an unrecognized style; using '{clock.ClockStyle}'."));
+        }
+
         if (clock.Mode == ClockMode.Unknown)
         {
             clock.Mode = ClockFormat.DefaultMode;
@@ -881,6 +893,10 @@ public static class ConfigValidator
     private static void ValidateBar(BarWidgetConfig bar, List<ConfigDiagnostic> diagnostics)
     {
         NormalizeDisplayUnit(bar.DisplayUnit, value => bar.DisplayUnit = value, $"Bar '{bar.Id}'", diagnostics);
+
+        // User-requested per-bar fill colour: validated before the sensor early-returns so an
+        // invalid value is always cleared with a warning, even if the widget is also disabled.
+        NormalizeColor("barColor", bar.BarColor, value => bar.BarColor = value, bar, diagnostics);
 
         if (string.IsNullOrWhiteSpace(bar.Sensor))
         {

@@ -16,4 +16,7 @@
 
     <sys:String x:Key="ThemeId">dark</sys:String>
 
+    <!-- Dot-matrix widget icons are a Nothing-only treatment; keep the smooth icon path. -->
+    <sys:Boolean x:Key="DotIcons">False</sys:Boolean>
+
 </ResourceDictionary>

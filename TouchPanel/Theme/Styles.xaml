@@ -41,8 +41,8 @@
         them, as AboutLinkButtonStyle does), hover uses the themed pressed surface (a dark elevation
         step in the dark palettes, a readable gray in light) plus the accent border, press uses the
         disabled surface, and the disabled state uses the shared disabled surface/foreground. Every
-        brush is a DynamicResource, so a live theme swap re-resolves it in all six built-in themes
-        (dark/light/highContrast/midnight/nord/oled).
+        brush is a DynamicResource, so a live theme swap re-resolves it in every built-in theme
+        (dark/light/highContrast/midnight/nord/oled/nothing/nothingLight).
     -->
     <ControlTemplate x:Key="ThemedButtonTemplate" TargetType="Button">
         <Border x:Name="Surface"
@@ -350,7 +350,8 @@
         and the page switcher all scroll with the same slim, rounded, theme-driven surface instead of
         the stock Windows light/gray chrome. Every color is a DynamicResource palette key, so a
         runtime theme swap re-resolves track and thumb in all built-in themes (dark/light/
-        highContrast/midnight/nord/oled); only transparent/neutral chrome is hard-coded.
+        highContrast/midnight/nord/oled/nothing/nothingLight); only transparent/neutral chrome is
+        hard-coded.
     -->
 
     <!-- Page-paging area of the track: no arrow buttons and no chrome, but still hit-testable so a

@@ -1,0 +1,49 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!--
+        Built-in theme: `nothingLight`. The same Nothing rules as `nothing`, inverted for a warm
+        paper-like surface instead of OLED black:
+          - Monochrome hierarchy first: warm off-white panel (#F4F4F0), pure-white surfaces, and
+            progressively darker warm neutrals (#EDEDE6 -> #E9E9E2 -> #D3D3CA) carry depth.
+          - Red is the only chromatic event. #D71921 is reserved for the accent; no second hue.
+          - Flat surfaces and hairline borders, no gloss or gradients.
+        It is a warm light theme, not a grey one: every neutral carries a slight yellow/green
+        cast. Defines exactly the same key set as `Theme/Colors.xaml` / `Dark.xaml`.
+    -->
+    <sys:String x:Key="ThemeId">nothingLight</sys:String>
+
+    <!-- Same dot-matrix widget icon treatment as the dark Nothing theme. -->
+    <sys:Boolean x:Key="DotIcons">True</sys:Boolean>
+
+    <Color x:Key="PanelBackgroundColor">#FFF4F4F0</Color>
+    <Color x:Key="PanelForegroundColor">#FF111111</Color>
+    <Color x:Key="PanelDisabledForegroundColor">#FF8A8A82</Color>
+    <Color x:Key="PanelAccentColor">#FFD71921</Color>
+    <Color x:Key="WidgetSurfaceColor">#FFFFFFFF</Color>
+    <Color x:Key="WidgetPressedColor">#FFE9E9E2</Color>
+    <Color x:Key="WidgetDisabledColor">#FFEDEDE6</Color>
+    <Color x:Key="WidgetBorderColor">#FFD3D3CA</Color>
+    <Color x:Key="WidgetErrorColor">#FFC0392B</Color>
+
+    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="{StaticResource PanelBackgroundColor}" />
+    <SolidColorBrush x:Key="PanelForegroundBrush" Color="{StaticResource PanelForegroundColor}" />
+    <SolidColorBrush x:Key="PanelDisabledForegroundBrush" Color="{StaticResource PanelDisabledForegroundColor}" />
+    <SolidColorBrush x:Key="PanelAccentBrush" Color="{StaticResource PanelAccentColor}" />
+    <SolidColorBrush x:Key="WidgetSurfaceBrush" Color="{StaticResource WidgetSurfaceColor}" />
+    <SolidColorBrush x:Key="WidgetPressedBrush" Color="{StaticResource WidgetPressedColor}" />
+    <SolidColorBrush x:Key="WidgetDisabledBrush" Color="{StaticResource WidgetDisabledColor}" />
+    <SolidColorBrush x:Key="WidgetBorderBrush" Color="{StaticResource WidgetBorderColor}" />
+    <SolidColorBrush x:Key="WidgetErrorBrush" Color="{StaticResource WidgetErrorColor}" />
+
+    <!-- Same typography family selection as the dark Nothing theme. -->
+    <FontFamily x:Key="PanelFontFamily">pack://application:,,,/TouchPanel;component/Fonts/#Space Grotesk</FontFamily>
+    <FontFamily x:Key="MonoFontFamily">pack://application:,,,/TouchPanel;component/Fonts/#Space Mono</FontFamily>
+    <FontFamily x:Key="DisplayFontFamily">pack://application:,,,/TouchPanel;component/Fonts/#Doto Rounded</FontFamily>
+    <FontFamily x:Key="DotFontFamily">pack://application:,,,/TouchPanel;component/Fonts/#Doto Rounded</FontFamily>
+    <!-- Same synthetic bold as the dark Nothing theme: Doto Rounded ships Regular only. -->
+    <FontWeight x:Key="DotCaptionWeight">Bold</FontWeight>
+    <FontWeight x:Key="DotLabelWeight">Bold</FontWeight>
+
+</ResourceDictionary>

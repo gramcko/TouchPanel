@@ -1,6 +1,7 @@
 using System.Text.Json;
 using TouchPanel.Config;
 using TouchPanel.Config.Json;
+using TouchPanel.Config.Validation;
 
 namespace TouchPanel.Tests.Config;
 
@@ -24,6 +25,7 @@ public sealed class ConfigJsonCustomizationTests
             Label = "Time",
             Mode = ClockMode.Time12,
             Format = "HH:mm:ss",
+            BlinkColon = false,
         });
 
         var json = JsonSerializer.Serialize(original, ConfigJson.Options);
@@ -32,6 +34,8 @@ public sealed class ConfigJsonCustomizationTests
         var clock = Assert.IsType<ClockWidgetConfig>(restored.Pages[0].Widgets[0]);
         Assert.Equal(ClockMode.Time12, clock.Mode);
         Assert.Equal("HH:mm:ss", clock.Format);
+        Assert.False(clock.BlinkColon);
+        Assert.Contains("\"blinkColon\": false", json, StringComparison.Ordinal);
         Assert.Contains("\"time12\"", json, StringComparison.Ordinal);
     }
 
@@ -72,6 +76,7 @@ public sealed class ConfigJsonCustomizationTests
             Minimum = 5,
             Maximum = 42,
             ShowValue = false,
+            BarColor = "#FF8800",
         });
 
         var json = JsonSerializer.Serialize(original, ConfigJson.Options);
@@ -82,6 +87,45 @@ public sealed class ConfigJsonCustomizationTests
         Assert.Equal(5, bar.Minimum);
         Assert.Equal(42, bar.Maximum);
         Assert.False(bar.ShowValue);
+        Assert.Equal("#FF8800", bar.BarColor);
+        Assert.Contains("\"barColor\": \"#FF8800\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TransparentBackground_RoundTrips_DefaultsOff_AndSurvivesValidation()
+    {
+        var original = CreatePanel(new LabelWidgetConfig
+        {
+            Id = "label",
+            X = 0,
+            Y = 0,
+            Width = 200,
+            Height = 100,
+            Label = "Transparent",
+            Background = "#FF123456",
+            TransparentBackground = true,
+        });
+
+        var json = JsonSerializer.Serialize(original, ConfigJson.Options);
+        Assert.Contains("\"transparentBackground\": true", json, StringComparison.Ordinal);
+
+        var restored = JsonSerializer.Deserialize<PanelConfig>(json, ConfigJson.Options)!;
+        var label = Assert.IsType<LabelWidgetConfig>(restored.Pages[0].Widgets[0]);
+        Assert.True(label.TransparentBackground);
+        Assert.Equal("#FF123456", label.Background);
+
+        // Older files without the additive field keep the opaque default, and validation never
+        // clears the flag (no schema bump, no diagnostic).
+        var legacyJson = """{ "type": "label", "id": "label", "label": "Legacy" }""";
+        var legacy = Assert.IsType<LabelWidgetConfig>(
+            JsonSerializer.Deserialize<WidgetConfig>(legacyJson, ConfigJson.Options)!);
+        Assert.False(legacy.TransparentBackground);
+
+        var diagnostics = ConfigValidator.Validate(restored);
+        Assert.True(restored.Pages[0].Widgets[0].TransparentBackground);
+        Assert.DoesNotContain(
+            diagnostics,
+            diagnostic => diagnostic.Code.Contains("transparentBackground", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -131,6 +175,79 @@ public sealed class ConfigJsonCustomizationTests
         var widget = JsonSerializer.Deserialize<WidgetConfig>(json, ConfigJson.Options)!;
 
         Assert.Equal(ClockMode.Unknown, Assert.IsType<ClockWidgetConfig>(widget).Mode);
+    }
+
+    // ---- User-requested addition: analog Clock style and second hand (no schema bump) ----
+
+    [Fact]
+    public void ClockWidget_StyleAndSecondHand_RoundTrip()
+    {
+        var original = CreatePanel(new ClockWidgetConfig
+        {
+            Id = "clock",
+            Width = 240,
+            Height = 160,
+            ClockStyle = ClockStyle.Analog,
+            ShowSecondHand = false,
+        });
+
+        var json = JsonSerializer.Serialize(original, ConfigJson.Options);
+        Assert.Contains("\"clockStyle\": \"analog\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"showSecondHand\": false", json, StringComparison.Ordinal);
+
+        var clock = Assert.IsType<ClockWidgetConfig>(
+            JsonSerializer.Deserialize<PanelConfig>(json, ConfigJson.Options)!.Pages[0].Widgets[0]);
+        Assert.Equal(ClockStyle.Analog, clock.ClockStyle);
+        Assert.False(clock.ShowSecondHand);
+    }
+
+    [Fact]
+    public void ClockWidget_MissingStyleAndSecondHand_DefaultToDigitalAndShown()
+    {
+        var clock = Assert.IsType<ClockWidgetConfig>(JsonSerializer.Deserialize<WidgetConfig>(
+            """{ "type": "clock", "id": "c" }""",
+            ConfigJson.Options)!);
+
+        Assert.Equal(ClockStyle.Digital, clock.ClockStyle);
+        Assert.True(clock.ShowSecondHand);
+    }
+
+    [Theory]
+    [InlineData("analog", ClockStyle.Analog)]
+    [InlineData("ANALOG", ClockStyle.Analog)]
+    [InlineData("Analog", ClockStyle.Analog)]
+    [InlineData("digital", ClockStyle.Digital)]
+    public void ClockWidget_StyleRead_IsCaseInsensitive(string value, ClockStyle expected)
+    {
+        var json = $$"""{ "type": "clock", "id": "c", "clockStyle": "{{value}}" }""";
+
+        var clock = Assert.IsType<ClockWidgetConfig>(
+            JsonSerializer.Deserialize<WidgetConfig>(json, ConfigJson.Options)!);
+
+        Assert.Equal(expected, clock.ClockStyle);
+    }
+
+    [Fact]
+    public void ClockWidget_UnknownStyle_MapsToTheLenientSentinel()
+    {
+        var clock = Assert.IsType<ClockWidgetConfig>(JsonSerializer.Deserialize<WidgetConfig>(
+            """{ "type": "clock", "id": "c", "clockStyle": "sundial" }""",
+            ConfigJson.Options)!);
+
+        Assert.Equal(ClockStyle.Unknown, clock.ClockStyle);
+    }
+
+    [Fact]
+    public void ClockWidget_UnknownStyle_IsNormalizedToDigitalWithAWarning()
+    {
+        var clock = Assert.IsType<ClockWidgetConfig>(JsonSerializer.Deserialize<WidgetConfig>(
+            """{ "type": "clock", "id": "c", "clockStyle": "sundial" }""",
+            ConfigJson.Options)!);
+
+        var diagnostics = ConfigValidator.Validate(CreatePanel(clock));
+
+        Assert.Equal(ClockStyle.Digital, clock.ClockStyle);
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == "config.widget.clock.style");
     }
 
     [Fact]

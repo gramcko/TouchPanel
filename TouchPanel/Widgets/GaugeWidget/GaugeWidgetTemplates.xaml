@@ -113,6 +113,7 @@
                     <TextBlock x:Name="GaugeLabel"
                                Text="{Binding Label}"
                                Style="{StaticResource PanelTextStyle}"
+                               FontFamily="{DynamicResource MonoFontFamily}"
                                Tag="{DynamicResource PanelForegroundBrush}"
                                FontSize="{Binding FontSize, TargetNullValue=18}"
                                FontWeight="SemiBold"

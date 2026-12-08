@@ -24,6 +24,43 @@ public sealed class ConfigValidatorCustomizationTests
     }
 
     [Fact]
+    public void Clock_UnknownStyle_FallsBackToDigitalWithAWarning()
+    {
+        var clock = new ClockWidgetConfig
+        {
+            Id = "c",
+            Width = 200,
+            Height = 100,
+            ClockStyle = ClockStyle.Unknown,
+        };
+
+        var diagnostics = ConfigValidator.Validate(CreateConfig(clock));
+
+        Assert.Equal(ClockStyle.Digital, clock.ClockStyle);
+        Assert.True(clock.IsEnabled);
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == "config.widget.clock.style");
+    }
+
+    [Fact]
+    public void Clock_AnalogStyleAndHiddenSecondHand_ArePreserved()
+    {
+        var clock = new ClockWidgetConfig
+        {
+            Id = "c",
+            Width = 200,
+            Height = 100,
+            ClockStyle = ClockStyle.Analog,
+            ShowSecondHand = false,
+        };
+
+        var diagnostics = ConfigValidator.Validate(CreateConfig(clock));
+
+        Assert.Equal(ClockStyle.Analog, clock.ClockStyle);
+        Assert.False(clock.ShowSecondHand);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Code == "config.widget.clock.style");
+    }
+
+    [Fact]
     public void Clock_ValidCustomFormat_IsPreserved()
     {
         var clock = new ClockWidgetConfig { Id = "c", Width = 200, Height = 100, Format = "HH:mm:ss" };

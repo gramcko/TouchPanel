@@ -43,6 +43,7 @@ public static class ConfigJson
         options.Converters.Add(new LenientEnumJsonConverter<SliderOrientation>());
         options.Converters.Add(new LenientEnumJsonConverter<SparklineStyle>());
         options.Converters.Add(new LenientEnumJsonConverter<ClockMode>());
+        options.Converters.Add(new LenientEnumJsonConverter<ClockStyle>());
         options.Converters.Add(new LenientEnumJsonConverter<ImageStretchMode>());
         options.Converters.Add(new LenientEnumJsonConverter<DisplayUnit>());
         return options;

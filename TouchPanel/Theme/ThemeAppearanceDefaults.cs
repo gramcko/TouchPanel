@@ -81,6 +81,28 @@ public static class ThemeAppearanceDefaults
         Opacity: 1.0);
 
     /// <summary>
+    /// The Nothing dark defaults: off-white on true black, with Nothing red as the only chromatic
+    /// event. Matches the `nothing` palette's panel background/foreground/accent.
+    /// </summary>
+    public static ThemeAppearanceDefault Nothing { get; } = new(
+        Foreground: "#F2F2F2",
+        Background: "#000000",
+        Accent: "#D71921",
+        FontSize: 15,
+        Opacity: 1.0);
+
+    /// <summary>
+    /// The Nothing light defaults: near-black on warm off-white, same red accent (the one
+    /// chromatic event). Matches the `nothingLight` palette's panel background/foreground/accent.
+    /// </summary>
+    public static ThemeAppearanceDefault NothingLight { get; } = new(
+        Foreground: "#111111",
+        Background: "#F4F4F0",
+        Accent: "#D71921",
+        FontSize: 15,
+        Opacity: 1.0);
+
+    /// <summary>
     /// Gets the defaults for a theme id; an unknown or missing id falls back to <see cref="Dark"/>
     /// (M5-RF-540 edge case). Never throws and never returns <see langword="null"/>.
     /// </summary>
@@ -93,6 +115,8 @@ public static class ThemeAppearanceDefaults
         ThemeIds.Midnight => Midnight,
         ThemeIds.Nord => Nord,
         ThemeIds.Oled => Oled,
+        ThemeIds.Nothing => Nothing,
+        ThemeIds.NothingLight => NothingLight,
         _ => Dark,
     };
 

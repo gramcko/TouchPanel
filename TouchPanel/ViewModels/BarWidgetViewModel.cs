@@ -1,4 +1,5 @@
 using Serilog;
+using System.Windows.Media;
 using TouchPanel.Config;
 using TouchPanel.Monitoring;
 
@@ -30,6 +31,8 @@ public sealed class BarWidgetViewModel : WidgetViewModelBase
     private readonly object _observeGate = new();
     private string _sensorKey;
     private DisplayUnit _displayUnit = DisplayUnit.Auto;
+    private string? _barColor;
+    private Brush? _barBrush;
     private double? _lastObservedValue; // owned by the (single) monitoring producer after construction
     private double? _value;             // UI-thread state
     private string _valueText = UnavailableText;
@@ -65,6 +68,8 @@ public sealed class BarWidgetViewModel : WidgetViewModelBase
         _snapshotSource = snapshotSource;
         _showValue = config.ShowValue;
         _displayUnit = NormalizeDisplayUnit(config.DisplayUnit);
+        _barColor = config.BarColor;
+        _barBrush = AppearanceBrushFactory.Create(config.BarColor);
 
         var (minimum, maximum) = SanitizeRange(config.Minimum, config.Maximum);
         Minimum = minimum;
@@ -103,6 +108,12 @@ public sealed class BarWidgetViewModel : WidgetViewModelBase
 
     /// <summary>Gets the value mapped onto 0–100 within the configured range, clamped to its bounds.</summary>
     public double Progress => _progress;
+
+    /// <summary>
+    /// Gets the explicit segment fill brush from <see cref="BarWidgetConfig.BarColor"/>, or
+    /// <see langword="null"/> to fall back to the theme accent (user-requested addition).
+    /// </summary>
+    public Brush? BarBrush => _barBrush;
 
     /// <summary>
     /// Resolves and applies one snapshot. Safe to call from the monitoring background thread; state
@@ -171,6 +182,13 @@ public sealed class BarWidgetViewModel : WidgetViewModelBase
         _showValue = bar.ShowValue;
         _displayUnit = NormalizeDisplayUnit(bar.DisplayUnit);
         OnPropertyChanged(nameof(ShowValue));
+
+        if (!string.Equals(_barColor, bar.BarColor, StringComparison.Ordinal))
+        {
+            _barColor = bar.BarColor;
+            _barBrush = AppearanceBrushFactory.Create(bar.BarColor);
+            OnPropertyChanged(nameof(BarBrush));
+        }
 
         var (minimum, maximum) = SanitizeRange(bar.Minimum, bar.Maximum);
         var rangeChanged = !Minimum.Equals(minimum) || !Maximum.Equals(maximum);

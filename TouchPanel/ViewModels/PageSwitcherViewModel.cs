@@ -31,6 +31,7 @@ public sealed class PageSwitcherViewModel : INotifyPropertyChanged
     private PanelConfig _config;
     private IReadOnlyList<PageSwitcherItem> _pages;
     private string _activePageId;
+    private bool _showPageCounter;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PageSwitcherViewModel"/> class.
@@ -51,6 +52,7 @@ public sealed class PageSwitcherViewModel : INotifyPropertyChanged
         _switchService = switchService;
         _logger = (logger ?? Log.Logger).ForContext<PageSwitcherViewModel>();
         _activePageId = PageSwitchCoordinator.ResolveActivePageId(config);
+        _showPageCounter = config.Window.ShowPageCounter;
         _pages = BuildPages();
         SelectPageCommand = new SwitchPageCommand(pageId => SwitchToAsync(pageId));
         NextPageCommand = new AsyncRelayCommand(() => MoveByAsync(1));
@@ -93,11 +95,33 @@ public sealed class PageSwitcherViewModel : INotifyPropertyChanged
     public int PageCount => _pages.Count;
 
     /// <summary>
+    /// Gets or sets a value indicating whether the pager shows the numeric counter. A change raises
+    /// the presentation notifications only; it never rebuilds the pages or resets the active page
+    /// (user-requested addition). The per-page dots are independent of this flag.
+    /// </summary>
+    public bool ShowPageCounter
+    {
+        get => _showPageCounter;
+        set
+        {
+            if (_showPageCounter == value)
+            {
+                return;
+            }
+
+            _showPageCounter = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PageIndicatorText));
+        }
+    }
+
+    /// <summary>
     /// Gets the human-readable position indicator (for example <c>2 / 3</c>) shown by the pager in
-    /// addition to the dots, so the current page and the count are visible without hover.
+    /// addition to the dots, so the current page and the count are visible without hover. Empty when
+    /// the numeric counter is hidden; the dots remain.
     /// </summary>
     public string PageIndicatorText =>
-        _pages.Count == 0 || ActiveIndex < 0
+        !_showPageCounter || _pages.Count == 0 || ActiveIndex < 0
             ? string.Empty
             : $"{ActiveIndex + 1} / {_pages.Count}";
 
@@ -207,6 +231,7 @@ public sealed class PageSwitcherViewModel : INotifyPropertyChanged
 
         _config = config;
         _activePageId = PageSwitchCoordinator.ResolveActivePageId(config);
+        ShowPageCounter = config.Window.ShowPageCounter;
         _pages = BuildPages();
         RaisePresentationChanged();
     }

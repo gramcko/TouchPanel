@@ -17,6 +17,8 @@ public sealed class ThemeAppearanceDefaultsTests
     [InlineData(ThemeIds.Midnight)]
     [InlineData(ThemeIds.Nord)]
     [InlineData(ThemeIds.Oled)]
+    [InlineData(ThemeIds.Nothing)]
+    [InlineData(ThemeIds.NothingLight)]
     public void EveryTheme_HasInBoundsValues(string themeId)
     {
         var defaults = ThemeAppearanceDefaults.For(themeId);
@@ -72,6 +74,8 @@ public sealed class ThemeAppearanceDefaultsTests
     [InlineData(ThemeIds.Midnight)]
     [InlineData(ThemeIds.Nord)]
     [InlineData(ThemeIds.Oled)]
+    [InlineData(ThemeIds.Nothing)]
+    [InlineData(ThemeIds.NothingLight)]
     public void NewThemes_ProvideTheirOwnDefaults_NotTheDarkValues(string themeId)
     {
         var defaults = ThemeAppearanceDefaults.For(themeId);
@@ -81,5 +85,23 @@ public sealed class ThemeAppearanceDefaultsTests
         Assert.NotEqual(dark.Background, defaults.Background);
         Assert.NotEqual(dark.Accent, defaults.Accent);
         Assert.NotEqual(ThemeAppearanceDefaults.Dark, defaults);
+    }
+
+    [Fact]
+    public void NothingThemes_UseTheirPalettePanelColorsAndTheSingleRedAccent()
+    {
+        var dark = ThemeAppearanceDefaults.For(ThemeIds.Nothing);
+        Assert.Equal("#F2F2F2", dark.Foreground);
+        Assert.Equal("#000000", dark.Background);
+        Assert.Equal("#D71921", dark.Accent);
+        Assert.Equal(15, dark.FontSize);
+        Assert.Equal(1.0, dark.Opacity);
+
+        var light = ThemeAppearanceDefaults.For(ThemeIds.NothingLight);
+        Assert.Equal("#111111", light.Foreground);
+        Assert.Equal("#F4F4F0", light.Background);
+        Assert.Equal("#D71921", light.Accent);
+        Assert.Equal(15, light.FontSize);
+        Assert.Equal(1.0, light.Opacity);
     }
 }

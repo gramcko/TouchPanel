@@ -84,6 +84,7 @@
                             <TextBlock x:Name="SparklineLabel"
                                        Text="{Binding Label}"
                                        Style="{StaticResource PanelTextStyle}"
+                                       FontFamily="{DynamicResource MonoFontFamily}"
                                        Tag="{DynamicResource PanelForegroundBrush}"
                                        FontSize="{Binding FontSize, TargetNullValue=16}"
                                        FontWeight="SemiBold"

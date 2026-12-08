@@ -43,6 +43,13 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
     /// </summary>
     public static readonly TimeSpan ErrorDisplayDuration = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// The frozen transparent surface brush used when <see cref="WidgetConfig.TransparentBackground"/>
+    /// is enabled. It is a real brush (not <see langword="null"/>), so the page shows through while
+    /// the surface remains hit-testable.
+    /// </summary>
+    private static readonly Brush TransparentSurfaceBrush = Brushes.Transparent;
+
     private readonly IActionExecutor? _actionExecutor;
     private readonly TimeProvider _timeProvider;
     private readonly Action<Action>? _dispatch;
@@ -223,7 +230,12 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
     /// </summary>
     public bool HasOnIcon => OnIconGlyph is not null || OnIconPathData is not null;
 
-    /// <summary>Gets the configured background-color override, or <see langword="null"/> for the theme default.</summary>
+    /// <summary>
+    /// Gets the effective background brush: the frozen transparent brush when
+    /// <see cref="WidgetConfig.TransparentBackground"/> is enabled (winning over
+    /// <see cref="WidgetConfig.Background"/>), otherwise the configured background-colour override,
+    /// or <see langword="null"/> for the theme default.
+    /// </summary>
     public Brush? BackgroundBrush => _backgroundBrush;
 
     /// <summary>Gets the configured foreground-color override, or <see langword="null"/> for the theme default.</summary>
@@ -375,7 +387,13 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
         _onIconId = GetConfiguredOnIconId(config);
         UpdateIconGlyphs();
 
-        SetBrush(ref _backgroundBrush, nameof(BackgroundBrush), AppearanceBrushFactory.Create(config.Background));
+        // User-requested transparent background: the frozen transparent brush is a real, hit-testable
+        // Brush, so it wins over a configured colour through the shared template converter while the
+        // border/outline (and the Toggle's accent on-layer) keep drawing exactly as configured.
+        var background = config.TransparentBackground
+            ? TransparentSurfaceBrush
+            : AppearanceBrushFactory.Create(config.Background);
+        SetBrush(ref _backgroundBrush, nameof(BackgroundBrush), background);
         SetBrush(ref _foregroundBrush, nameof(ForegroundBrush), AppearanceBrushFactory.Create(config.Foreground));
         SetBrush(ref _accentBrush, nameof(AccentBrush), AppearanceBrushFactory.Create(config.Accent));
 

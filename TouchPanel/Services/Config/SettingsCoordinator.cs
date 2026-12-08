@@ -24,6 +24,14 @@ public sealed record SettingsChange
     /// </summary>
     public string? PageTransition { get; init; }
 
+    /// <summary>
+    /// Gets the desired <c>window.showPageCounter</c> value, or <see langword="null"/> to leave it
+    /// unchanged (user-requested addition). When set, the apply pipeline pushes it into the live
+    /// pager so the numeric counter hides/shows without rebuilding the selector or resetting the
+    /// active page.
+    /// </summary>
+    public bool? ShowPageCounter { get; init; }
+
     /// <summary>Gets the desired <c>startup.startWithWindows</c> value, or <see langword="null"/> to leave it unchanged.</summary>
     public bool? StartWithWindows { get; init; }
 
@@ -364,6 +372,10 @@ public sealed class SettingsCoordinator : ISettingsService
                 // User-requested page transitions: an explicit new id replaces the running one; null
                 // preserves it, so unrelated edits never reset the animation.
                 PageTransition = change.PageTransition ?? current.Window.PageTransition,
+
+                // User-requested counter visibility: additive under schema v4; null preserves the
+                // running value and other window options.
+                ShowPageCounter = change.ShowPageCounter ?? current.Window.ShowPageCounter,
             },
             Startup = new StartupConfig
             {

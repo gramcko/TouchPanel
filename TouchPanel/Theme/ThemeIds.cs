@@ -26,6 +26,12 @@ public static class ThemeIds
     /// <summary>The true-black "oled" built-in theme id for OLED panels.</summary>
     public const string Oled = "oled";
 
+    /// <summary>The OLED-first "Nothing" dark built-in theme id (monochrome + one red accent).</summary>
+    public const string Nothing = "nothing";
+
+    /// <summary>The warm off-white "Nothing" light built-in theme id.</summary>
+    public const string NothingLight = "nothingLight";
+
     /// <summary>
     /// The resource key every built-in theme dictionary uses to advertise its stable theme id.
     /// <see cref="ThemeManager"/> uses it to identify the currently merged application-level theme
@@ -35,7 +41,7 @@ public static class ThemeIds
 
     /// <summary>The known theme ids, in a stable order (default first).</summary>
     public static IReadOnlyList<string> All { get; } =
-        [Dark, Light, HighContrast, Midnight, Nord, Oled];
+        [Dark, Light, HighContrast, Midnight, Nord, Oled, Nothing, NothingLight];
 
     private static readonly Dictionary<string, ThemeDescriptor> Descriptors =
         new(StringComparer.OrdinalIgnoreCase)
@@ -46,6 +52,8 @@ public static class ThemeIds
             [Midnight] = new(Midnight, "Theme/Themes/Midnight.xaml"),
             [Nord] = new(Nord, "Theme/Themes/Nord.xaml"),
             [Oled] = new(Oled, "Theme/Themes/Oled.xaml"),
+            [Nothing] = new(Nothing, "Theme/Themes/Nothing.xaml"),
+            [NothingLight] = new(NothingLight, "Theme/Themes/NothingLight.xaml"),
         };
 
     /// <summary>

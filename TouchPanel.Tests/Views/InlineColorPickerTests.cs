@@ -328,6 +328,46 @@ public sealed class InlineColorPickerTests
     }
 
     [Fact]
+    public async Task BarEditor_BarColourFlyoutAppliesTheSegmentFillLive()
+    {
+        using var sta = new StaThread();
+
+        var result = await sta.InvokeAsync(() =>
+        {
+            var context = CreateEditor(Bar());
+            var editor = context.Editor;
+            var widget = Assert.IsType<BarWidgetViewModel>(context.Widget);
+            var section = Assert.IsType<StackPanel>(context.Content.FindName("BarColorSection"));
+            var picker = Assert.IsType<InlineColorPicker>(context.Content.FindName("BarColorPicker"));
+
+            Assert.True(picker.AllowNone);
+            Assert.True(picker.IsInherited);
+            Assert.Equal("Theme accent", picker.NoneText);
+
+            editor.Flyout.OpenColor(PropertyPickerTarget.BarColor);
+            editor.Flyout.SelectColorCommand.Execute(
+                editor.Flyout.ColorTiles.Single(tile => tile.Hex == "#FFB000"));
+
+            return new
+            {
+                SectionVisibility = section.Visibility,
+                Supports = editor.SupportsBarColor,
+                Config = ((BarWidgetConfig)editor.Config).BarColor,
+                WidgetColor = (widget.BarBrush as SolidColorBrush)?.Color,
+                Undo = context.Service.UndoDepth,
+                Inherited = editor.IsBarColorInherited,
+            };
+        });
+
+        Assert.Equal(Visibility.Visible, result.SectionVisibility);
+        Assert.True(result.Supports);
+        Assert.Equal("#FFB000", result.Config);
+        Assert.Equal(Color.FromRgb(0xFF, 0xB0, 0x00), result.WidgetColor);
+        Assert.Equal(1, result.Undo);
+        Assert.False(result.Inherited);
+    }
+
+    [Fact]
     public async Task PagesEditor_BackgroundFlyoutAppliesThePageBackground()
     {
         using var sta = new StaThread();
@@ -412,6 +452,8 @@ public sealed class InlineColorPickerTests
         Assert.Contains("x:Name=\"BackgroundPicker\"", overlay, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"AccentPicker\"", overlay, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"OnIconColorPicker\"", overlay, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"BarColorPicker\"", overlay, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"BlinkColonBox\"", overlay, StringComparison.Ordinal);
         Assert.Contains("FieldCommand=\"{Binding ToggleColorFlyoutCommand}\"", overlay, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"PropertyFlyoutHost\"", overlay, StringComparison.Ordinal);
         Assert.Contains("controls:PropertyFlyout", overlay, StringComparison.Ordinal);
@@ -510,6 +552,17 @@ public sealed class InlineColorPickerTests
         OnIcon = "star",
         InitialOn = true,
         Action = new MuteActionConfig(),
+    };
+
+    private static BarWidgetConfig Bar() => new()
+    {
+        Id = "bar-1",
+        X = 0,
+        Y = 0,
+        Width = 240,
+        Height = 64,
+        Label = "CPU",
+        Sensor = "cpu.total",
     };
 
     private static string FindRepositoryRoot()
