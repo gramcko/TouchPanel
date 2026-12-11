@@ -6,6 +6,20 @@ TouchPanel renders a configurable grid of touch widgets on a monitor of your cho
 
 Latest release: [github.com/gramcko/TouchPanel/releases](https://github.com/gramcko/TouchPanel/releases).
 
+## Screenshots
+
+![TouchPanel panel running on the touchscreen](docs/screenshots/panel.png)
+
+*Normal mode: the configured touch widgets on the target monitor.*
+
+![TouchPanel edit mode with the toolbar and Apps row](docs/screenshots/edit-mode.png)
+
+*Edit mode: move/resize widgets and add apps from the toolbar.*
+
+![Widget property panel and brand icon grid](docs/screenshots/widget-editor.png)
+
+*Widget editor: the property panel and the brand icon picker.*
+
 ## Features
 
 - **Borderless fullscreen panel** on a configurable monitor (full monitor bounds, including the taskbar area).
