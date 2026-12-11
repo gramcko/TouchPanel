@@ -17,7 +17,11 @@
         preserves the surrounding layout. Filled vectors are drawn at ~82% of the glyph box: a 24x24
         solid path reads optically heavier than a font glyph at the same nominal size, so the inset
         keeps the weights matched. Stroke icons use the full box so the pen width lands at the
-        requested fraction of the icon size. No code-behind logic beyond DP projection.
+        requested fraction of the icon size. The active icon pack can also present a filled brand
+        silhouette as an outline (IsOutline) or mute the icon (IconOpacity); the dot variant samples
+        that presented form so its pattern follows the pack too. Dots are enabled by the theme-scoped
+        Nothing flag or by the dots icon pack (IconUseDots). No code-behind logic beyond DP
+        projection.
     -->
     <Grid x:Name="IconBox"
           HorizontalAlignment="Center"

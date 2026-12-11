@@ -43,10 +43,12 @@ public sealed class AppearanceEditorViewModelTests
             Assert.Contains(themeId, viewModel.ThemeOptions);
         }
 
-        foreach (var packId in new[] { IconPackIds.Outline, IconPackIds.Duotone })
+        foreach (var packId in new[] { IconPackIds.Outline, IconPackIds.Duotone, IconPackIds.Dots })
         {
             Assert.Contains(packId, viewModel.IconPackOptions);
         }
+
+        Assert.Equal(IconPackIds.Dots, viewModel.IconPackOptions[^1]);
     }
 
     [Theory]
@@ -55,6 +57,8 @@ public sealed class AppearanceEditorViewModelTests
     [InlineData(ThemeIds.Oled, IconPackIds.Filled)]
     [InlineData(ThemeIds.Nothing, IconPackIds.Outline)]
     [InlineData(ThemeIds.NothingLight, IconPackIds.Default)]
+    [InlineData(ThemeIds.Dark, IconPackIds.Dots)]
+    [InlineData(ThemeIds.Nothing, IconPackIds.Dots)]
     public async Task SelectingANewThemeAndPack_AppliesPersistsAndIsSeededOnReload(
         string themeId,
         string packId)

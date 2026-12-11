@@ -149,6 +149,13 @@
                     <ComboBox x:Name="IconPackSelector" MinHeight="40" FontSize="14"
                               ItemsSource="{Binding IconPackOptions}"
                               SelectedItem="{Binding SelectedIconPack, Mode=TwoWay}" />
+                    <TextBlock x:Name="IconPackHint"
+                               Text="Icon packs restyle the built-in glyphs; brand and line-art icons follow the pack's outline/muted presentation. dots renders any icon as a dot matrix in every theme."
+                               FontSize="12"
+                               Margin="0,2,0,0"
+                               TextWrapping="Wrap"
+                               Opacity="0.8"
+                               Foreground="{DynamicResource PanelForegroundBrush}" />
 
                     <!-- User-requested page transitions: applies live on the next page change. -->
                     <TextBlock Text="Page transition" FontSize="13" Margin="0,6,0,2" />

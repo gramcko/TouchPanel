@@ -21,8 +21,15 @@ public static class IconPackIds
     /// <summary>The built-in pack id for emphasis-filled glyph variants.</summary>
     public const string Duotone = "duotone";
 
+    /// <summary>
+    /// The built-in style pack id that renders every icon as a dot matrix in any theme. It is not a
+    /// glyph set: glyph ids fall back to the default-pack catalog and vectors keep their normal path
+    /// data; the pack only selects the dot-matrix presentation.
+    /// </summary>
+    public const string Dots = "dots";
+
     /// <summary>The known icon-pack ids, in a stable order (default first).</summary>
-    public static IReadOnlyList<string> All { get; } = [Default, Filled, Outline, Duotone];
+    public static IReadOnlyList<string> All { get; } = [Default, Filled, Outline, Duotone, Dots];
 
     private static readonly Dictionary<string, string> CanonicalIds =
         new(StringComparer.OrdinalIgnoreCase)
@@ -31,6 +38,7 @@ public static class IconPackIds
             [Filled] = Filled,
             [Outline] = Outline,
             [Duotone] = Duotone,
+            [Dots] = Dots,
         };
 
     /// <summary>

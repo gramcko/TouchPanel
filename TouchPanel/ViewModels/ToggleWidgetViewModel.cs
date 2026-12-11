@@ -91,6 +91,18 @@ public sealed class ToggleWidgetViewModel : WidgetViewModelBase
     /// <summary>Gets the stroke pen width in the 24-unit viewbox for the displayed line-art icon, or <c>0</c>.</summary>
     public double DisplayIconStrokeUnits => UsesOnIcon ? OnIconStrokeUnits : IconStrokeUnits;
 
+    /// <summary>Gets a value indicating whether the active pack presents the displayed icon as an outline.</summary>
+    public bool DisplayIconIsOutline => UsesOnIcon ? OnIconIsOutline : IconIsOutline;
+
+    /// <summary>Gets the active pack's opacity for the displayed icon (<c>0.72</c> for duotone, else <c>1</c>).</summary>
+    public double DisplayIconOpacity => UsesOnIcon ? OnIconOpacity : IconOpacity;
+
+    /// <summary>
+    /// Gets a value indicating whether the active pack renders the displayed icon as a dot matrix,
+    /// following the on-state icon while it is shown and the base icon otherwise.
+    /// </summary>
+    public bool DisplayIconUseDots => UsesOnIcon ? OnIconUseDots : IconUseDots;
+
     /// <summary>Gets a value indicating whether the toggle has an icon (glyph or vector) to render in its current state.</summary>
     public bool HasDisplayIcon => DisplayIconGlyph is not null || DisplayIconPathData is not null;
 
@@ -234,6 +246,9 @@ public sealed class ToggleWidgetViewModel : WidgetViewModelBase
         OnPropertyChanged(nameof(DisplayIconPathData));
         OnPropertyChanged(nameof(DisplayIconStroke));
         OnPropertyChanged(nameof(DisplayIconStrokeUnits));
+        OnPropertyChanged(nameof(DisplayIconIsOutline));
+        OnPropertyChanged(nameof(DisplayIconOpacity));
+        OnPropertyChanged(nameof(DisplayIconUseDots));
         OnPropertyChanged(nameof(HasDisplayIcon));
     }
 

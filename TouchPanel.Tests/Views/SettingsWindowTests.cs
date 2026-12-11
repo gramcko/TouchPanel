@@ -155,6 +155,7 @@ public sealed class SettingsWindowTests
                 var section = Assert.IsType<StackPanel>(window.FindName("AppearanceEditor"));
                 var theme = Assert.IsType<ComboBox>(window.FindName("ThemeSelector"));
                 var pack = Assert.IsType<ComboBox>(window.FindName("IconPackSelector"));
+                var packHint = Assert.IsType<TextBlock>(window.FindName("IconPackHint"));
                 var transition = Assert.IsType<ComboBox>(window.FindName("PageTransitionSelector"));
                 var accent = Assert.IsType<TextBox>(window.FindName("AccentTextBox"));
                 var setAccent = Assert.IsType<Button>(window.FindName("SetAccentButton"));
@@ -166,6 +167,8 @@ public sealed class SettingsWindowTests
                     BoundToViewModel = ReferenceEquals(section.DataContext, appearance),
                     ThemeCount = theme.Items.Count,
                     PackCount = pack.Items.Count,
+                    PackOptions = pack.Items.Cast<string>().ToArray(),
+                    PackHint = packHint.Text,
                     TransitionCount = transition.Items.Count,
                     TransitionMinHeight = transition.MinHeight,
                     SelectedTransition = transition.SelectedItem as string,
@@ -186,6 +189,9 @@ public sealed class SettingsWindowTests
         Assert.True(result.BoundToViewModel);
         Assert.Equal(ThemeIds.All.Count, result.ThemeCount);
         Assert.Equal(IconPackIds.All.Count, result.PackCount);
+        Assert.Contains(IconPackIds.Dots, result.PackOptions);
+        Assert.Equal(IconPackIds.Dots, result.PackOptions[^1]);
+        Assert.Contains("dots renders any icon as a dot matrix in every theme", result.PackHint);
         Assert.Equal(PageTransitionModes.All.Count, result.TransitionCount);
         Assert.True(result.TransitionMinHeight >= 40);
         Assert.Equal(PageTransitionModes.Default, result.SelectedTransition);

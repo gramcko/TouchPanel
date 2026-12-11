@@ -160,6 +160,26 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
     /// </summary>
     public double IconStrokeUnits { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the active icon pack presents <see cref="IconPathData"/> as a
+    /// stroked outline (the <c>outline</c> pack). Filled brand silhouettes become hollow; line-art
+    /// vectors stay stroked. Glyph icons keep their pack glyph overrides instead.
+    /// </summary>
+    public bool IconIsOutline { get; private set; }
+
+    /// <summary>
+    /// Gets the opacity applied to the base icon by the active icon pack: <c>0.72</c> for the
+    /// <c>duotone</c> presentation, otherwise <c>1</c>. Glyph icons keep their pack glyph overrides.
+    /// </summary>
+    public double IconOpacity { get; private set; } = 1d;
+
+    /// <summary>
+    /// Gets a value indicating whether the active icon pack renders the base icon as a dot matrix
+    /// (the <c>dots</c> style pack). The presenter also honours the theme-scoped Nothing dot flag, so
+    /// this property works in every theme.
+    /// </summary>
+    public bool IconUseDots { get; private set; }
+
     /// <summary>Gets a value indicating whether a built-in icon (glyph or vector) is configured for this widget.</summary>
     public bool HasIcon => IconGlyph is not null || IconPathData is not null;
 
@@ -190,6 +210,15 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
     /// label icon is a glyph or a filled vector.
     /// </summary>
     public double LabelIconStrokeUnits { get; private set; }
+
+    /// <summary>Gets a value indicating whether the active pack presents the label icon as an outline.</summary>
+    public bool LabelIconIsOutline { get; private set; }
+
+    /// <summary>Gets the active pack's opacity for the label icon (<c>0.72</c> for duotone, else <c>1</c>).</summary>
+    public double LabelIconOpacity { get; private set; } = 1d;
+
+    /// <summary>Gets a value indicating whether the active pack renders the label icon as a dot matrix.</summary>
+    public bool LabelIconUseDots { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether a label icon (glyph or vector) replaces this widget's label
@@ -223,6 +252,15 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
     /// icon is a glyph or a filled vector.
     /// </summary>
     public double OnIconStrokeUnits { get; private set; }
+
+    /// <summary>Gets a value indicating whether the active pack presents the on-state icon as an outline.</summary>
+    public bool OnIconIsOutline { get; private set; }
+
+    /// <summary>Gets the active pack's opacity for the on-state icon (<c>0.72</c> for duotone, else <c>1</c>).</summary>
+    public double OnIconOpacity { get; private set; } = 1d;
+
+    /// <summary>Gets a value indicating whether the active pack renders the on-state icon as a dot matrix.</summary>
+    public bool OnIconUseDots { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether an on-state icon (glyph or vector) is configured. When
@@ -491,6 +529,27 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
             changed = true;
         }
 
+        if (IconIsOutline != visual.IsOutline)
+        {
+            IconIsOutline = visual.IsOutline;
+            OnPropertyChanged(nameof(IconIsOutline));
+            changed = true;
+        }
+
+        if (IconOpacity != visual.Opacity)
+        {
+            IconOpacity = visual.Opacity;
+            OnPropertyChanged(nameof(IconOpacity));
+            changed = true;
+        }
+
+        if (IconUseDots != visual.DotMatrix)
+        {
+            IconUseDots = visual.DotMatrix;
+            OnPropertyChanged(nameof(IconUseDots));
+            changed = true;
+        }
+
         if (!changed)
         {
             return;
@@ -539,6 +598,27 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
             changed = true;
         }
 
+        if (LabelIconIsOutline != visual.IsOutline)
+        {
+            LabelIconIsOutline = visual.IsOutline;
+            OnPropertyChanged(nameof(LabelIconIsOutline));
+            changed = true;
+        }
+
+        if (LabelIconOpacity != visual.Opacity)
+        {
+            LabelIconOpacity = visual.Opacity;
+            OnPropertyChanged(nameof(LabelIconOpacity));
+            changed = true;
+        }
+
+        if (LabelIconUseDots != visual.DotMatrix)
+        {
+            LabelIconUseDots = visual.DotMatrix;
+            OnPropertyChanged(nameof(LabelIconUseDots));
+            changed = true;
+        }
+
         if (changed)
         {
             OnPropertyChanged(nameof(HasLabelIcon));
@@ -581,6 +661,27 @@ public abstract class WidgetViewModelBase : INotifyPropertyChanged, IDisposable
         {
             OnIconStrokeUnits = visual.StrokeUnits;
             OnPropertyChanged(nameof(OnIconStrokeUnits));
+            changed = true;
+        }
+
+        if (OnIconIsOutline != visual.IsOutline)
+        {
+            OnIconIsOutline = visual.IsOutline;
+            OnPropertyChanged(nameof(OnIconIsOutline));
+            changed = true;
+        }
+
+        if (OnIconOpacity != visual.Opacity)
+        {
+            OnIconOpacity = visual.Opacity;
+            OnPropertyChanged(nameof(OnIconOpacity));
+            changed = true;
+        }
+
+        if (OnIconUseDots != visual.DotMatrix)
+        {
+            OnIconUseDots = visual.DotMatrix;
+            OnPropertyChanged(nameof(OnIconUseDots));
             changed = true;
         }
 

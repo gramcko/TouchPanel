@@ -68,6 +68,15 @@ public sealed class ImageButtonWidgetViewModel : WidgetViewModelBase
     /// <summary>Gets the stroke pen width in the 24-unit viewbox for a line-art icon, or <c>0</c>.</summary>
     public double DisplayStrokeUnits => IconStrokeUnits;
 
+    /// <summary>Gets a value indicating whether the active pack presents the displayed icon as an outline.</summary>
+    public bool DisplayIconIsOutline => IconIsOutline;
+
+    /// <summary>Gets the active pack's opacity for the displayed icon (<c>0.72</c> for duotone, else <c>1</c>).</summary>
+    public double DisplayIconOpacity => IconOpacity;
+
+    /// <summary>Gets a value indicating whether the active pack renders the displayed icon as a dot matrix.</summary>
+    public bool DisplayIconUseDots => IconUseDots;
+
     /// <summary>Gets a value indicating whether the icon (or default glyph) is visible.</summary>
     public bool ShowIcon => HasIcon || !(ShowLabel && HasLabel);
 
@@ -98,6 +107,9 @@ public sealed class ImageButtonWidgetViewModel : WidgetViewModelBase
         OnPropertyChanged(nameof(DisplayPathData));
         OnPropertyChanged(nameof(DisplayStroke));
         OnPropertyChanged(nameof(DisplayStrokeUnits));
+        OnPropertyChanged(nameof(DisplayIconIsOutline));
+        OnPropertyChanged(nameof(DisplayIconOpacity));
+        OnPropertyChanged(nameof(DisplayIconUseDots));
         OnPropertyChanged(nameof(ShowIcon));
         OnPropertyChanged(nameof(ShowLabelText));
         OnPropertyChanged(nameof(HasLabel));
@@ -112,6 +124,9 @@ public sealed class ImageButtonWidgetViewModel : WidgetViewModelBase
         OnPropertyChanged(nameof(DisplayPathData));
         OnPropertyChanged(nameof(DisplayStroke));
         OnPropertyChanged(nameof(DisplayStrokeUnits));
+        OnPropertyChanged(nameof(DisplayIconIsOutline));
+        OnPropertyChanged(nameof(DisplayIconOpacity));
+        OnPropertyChanged(nameof(DisplayIconUseDots));
         OnPropertyChanged(nameof(ShowIcon));
     }
 

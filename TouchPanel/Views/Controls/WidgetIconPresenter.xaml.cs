@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using TouchPanel.Config;
 
 namespace TouchPanel.Views.Controls;
 
@@ -20,7 +21,11 @@ namespace TouchPanel.Views.Controls;
 /// so the inset keeps the visual weight consistent and preserves the surrounding layout.</para>
 /// <para>Stroke vectors use the full icon box and a pen width of
 /// <c>IconSize * StrokeUnits / 24</c> (the catalog default is 2 units, ~8% of the box), with round
-/// caps and joins so the line art matches the MDL2 glyph weight.</para>
+/// caps and joins so the line art matches the MDL2 glyph weight. The <c>outline</c> icon pack
+/// presents filled silhouettes that way too (<see cref="IsOutline"/>); the <c>duotone</c> pack mutes
+/// the smooth rendering through <see cref="IconOpacity"/>. The dot-matrix variant is enabled either
+/// by the theme-scoped Nothing flag (<see cref="DotIcons"/>) or by the <c>dots</c> icon pack
+/// (<see cref="IconUseDots"/>), so the same sampled rendering works in every theme.</para>
 /// <para><see cref="Foreground"/> inherits from the containing control, exactly like the
 /// <see cref="TextBlock"/> it replaces, so the widget's normal foreground (or a per-widget
 /// override layered by the templates) fills both representation types.</para>
@@ -94,6 +99,27 @@ public partial class WidgetIconPresenter : UserControl
         typeof(bool),
         typeof(WidgetIconPresenter),
         new PropertyMetadata(false, OnVisualChanged));
+
+    /// <summary>Identifies the <see cref="IconUseDots"/> dependency property.</summary>
+    public static readonly DependencyProperty IconUseDotsProperty = DependencyProperty.Register(
+        nameof(IconUseDots),
+        typeof(bool),
+        typeof(WidgetIconPresenter),
+        new PropertyMetadata(false, OnVisualChanged));
+
+    /// <summary>Identifies the <see cref="IsOutline"/> dependency property.</summary>
+    public static readonly DependencyProperty IsOutlineProperty = DependencyProperty.Register(
+        nameof(IsOutline),
+        typeof(bool),
+        typeof(WidgetIconPresenter),
+        new PropertyMetadata(false, OnVisualChanged));
+
+    /// <summary>Identifies the <see cref="IconOpacity"/> dependency property.</summary>
+    public static readonly DependencyProperty IconOpacityProperty = DependencyProperty.Register(
+        nameof(IconOpacity),
+        typeof(double),
+        typeof(WidgetIconPresenter),
+        new PropertyMetadata(1d, OnVisualChanged));
 
     /// <summary>Initializes a new instance of the <see cref="WidgetIconPresenter"/> class.</summary>
     public WidgetIconPresenter()
@@ -174,6 +200,37 @@ public partial class WidgetIconPresenter : UserControl
         set => SetValue(DotIconsProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets whether the active icon pack selects the dot-matrix rendering (the <c>dots</c>
+    /// style pack). Combined with the theme-scoped <see cref="DotIcons"/> flag: either one enables
+    /// dots, so the pack works in every theme while Nothing themes keep their current behaviour.
+    /// </summary>
+    public bool IconUseDots
+    {
+        get => (bool)GetValue(IconUseDotsProperty);
+        set => SetValue(IconUseDotsProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets whether the active icon pack presents the vector as a stroked outline. A filled
+    /// brand silhouette becomes a hollow 1.6-unit outline; line-art vectors keep their stroke.
+    /// </summary>
+    public bool IsOutline
+    {
+        get => (bool)GetValue(IsOutlineProperty);
+        set => SetValue(IsOutlineProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the opacity applied to the smooth icon rendering (the <c>duotone</c> pack uses
+    /// <c>0.72</c>). The dot-matrix sampler bakes the same opacity into the sampled pattern.
+    /// </summary>
+    public double IconOpacity
+    {
+        get => (double)GetValue(IconOpacityProperty);
+        set => SetValue(IconOpacityProperty, value);
+    }
+
     /// <summary>Gets the number of actual icon rasterizations performed (cache misses); used by tests.</summary>
     internal int DotPatternSampleCount => _dotPatternSampleCount;
 
@@ -195,15 +252,22 @@ public partial class WidgetIconPresenter : UserControl
         }
 
         var size = double.IsFinite(IconSize) && IconSize > 0 ? IconSize : 20d;
-        var dotIcons = DotIcons;
+        var useDots = IconUseDots || DotIcons;
         var hasGlyph = !string.IsNullOrEmpty(Glyph);
+        var opacity = EffectiveOpacity;
 
         IconBox.Width = size;
         IconBox.Height = size;
 
+        // The pack presentation mutes smooth rendering; the dot-matrix sampler bakes the same value
+        // into its coverage so dotted icons change with the pack too.
+        GlyphText.Opacity = opacity;
+        VectorPath.Opacity = opacity;
+        StrokePath.Opacity = opacity;
+
         GlyphText.FontSize = size;
         GlyphText.Text = Glyph ?? string.Empty;
-        GlyphText.Visibility = !dotIcons && hasGlyph ? Visibility.Visible : Visibility.Collapsed;
+        GlyphText.Visibility = !useDots && hasGlyph ? Visibility.Visible : Visibility.Collapsed;
 
         Geometry? geometry = null;
         if (!string.IsNullOrEmpty(PathData))
@@ -220,11 +284,13 @@ public partial class WidgetIconPresenter : UserControl
             }
         }
 
-        var useStroke = geometry is not null && Stroke;
+        // Outline presentation turns a filled brand silhouette into line art; catalog line-art
+        // icons are already stroked and stay that way.
+        var useStroke = geometry is not null && (Stroke || IsOutline);
 
         // Filled vector (brand icons): unchanged 82% inset, filled with the widget foreground.
         VectorPath.Data = useStroke ? null : geometry;
-        VectorPath.Visibility = !dotIcons && geometry is not null && !useStroke
+        VectorPath.Visibility = !useDots && geometry is not null && !useStroke
             ? Visibility.Visible
             : Visibility.Collapsed;
         VectorPath.Width = size * VectorScale;
@@ -232,14 +298,12 @@ public partial class WidgetIconPresenter : UserControl
 
         // Line-art vector: full box, explicit stroke and thickness scaled to the icon size.
         StrokePath.Data = useStroke ? geometry : null;
-        StrokePath.Visibility = !dotIcons && useStroke ? Visibility.Visible : Visibility.Collapsed;
+        StrokePath.Visibility = !useDots && useStroke ? Visibility.Visible : Visibility.Collapsed;
         StrokePath.Width = size;
         StrokePath.Height = size;
         if (useStroke)
         {
-            var units = double.IsFinite(StrokeUnits) && StrokeUnits > 0
-                ? StrokeUnits
-                : DefaultStrokeUnits;
+            var units = EffectiveStrokeUnits;
             StrokePath.StrokeThickness = size * (units / StrokeViewbox);
             StrokePath.StrokeStartLineCap = PenLineCap.Round;
             StrokePath.StrokeEndLineCap = PenLineCap.Round;
@@ -250,12 +314,12 @@ public partial class WidgetIconPresenter : UserControl
             StrokePath.StrokeThickness = 0;
         }
 
-        // Nothing dot-matrix variant: the smooth rendering is hidden and the sampled pattern is
-        // drawn in the same square box. A colour-only change never reaches this branch, so existing
-        // dots simply repaint with the new foreground brush.
+        // Dot-matrix variant (Nothing theme flag or dots pack): the smooth rendering is hidden and
+        // the sampled pattern is drawn in the same square box. A colour-only change never reaches
+        // this branch, so existing dots simply repaint with the new foreground brush.
         DotMatrix.Width = size;
         DotMatrix.Height = size;
-        if (dotIcons)
+        if (useDots)
         {
             var sample = GetDotPattern(size);
             DotMatrix.Pattern = sample.Pattern;
@@ -290,12 +354,25 @@ public partial class WidgetIconPresenter : UserControl
         return sample;
     }
 
+    private double EffectiveOpacity =>
+        double.IsFinite(IconOpacity) ? Math.Clamp(IconOpacity, 0d, 1d) : 1d;
+
+    private double EffectiveStrokeUnits =>
+        double.IsFinite(StrokeUnits) && StrokeUnits > 0
+            ? StrokeUnits
+            : IsOutline
+                ? IconPackPresentation.OutlineStrokeUnits
+                : DefaultStrokeUnits;
+
     private string DotPatternKey(double size)
     {
-        var units = double.IsFinite(StrokeUnits) && StrokeUnits > 0 ? StrokeUnits : DefaultStrokeUnits;
+        // The presentation is part of the cache identity: the same path sampled as a solid fill, a
+        // hollow outline, or a muted duotone produces different dot coverage. The dot flags are part
+        // of the key too, so a pack/theme switch never reuses a pattern sampled under other flags.
+        var units = EffectiveStrokeUnits;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{Glyph}\u001f{PathData}\u001f{(Stroke ? 's' : 'f')}\u001f{units:0.###}\u001f{size:0.###}");
+            $"{Glyph}\u001f{PathData}\u001f{(Stroke ? 's' : 'f')}\u001f{(IsOutline ? 'o' : 'i')}\u001f{(IconUseDots ? 'p' : 'n')}\u001f{(DotIcons ? 't' : 'h')}\u001f{EffectiveOpacity:0.###}\u001f{units:0.###}\u001f{size:0.###}");
     }
 
     private DotPatternSample SampleDotPattern(double size)
@@ -331,6 +408,29 @@ public partial class WidgetIconPresenter : UserControl
 
     private void DrawDotSource(DrawingContext context, double size)
     {
+        // Sample the presented variant, not the raw icon: duotone opacity lowers cell coverage and
+        // the outline presentation changes which cells are touched.
+        var opacity = EffectiveOpacity;
+        if (opacity < 1d)
+        {
+            context.PushOpacity(opacity);
+        }
+
+        try
+        {
+            DrawDotSourceCore(context, size);
+        }
+        finally
+        {
+            if (opacity < 1d)
+            {
+                context.Pop();
+            }
+        }
+    }
+
+    private void DrawDotSourceCore(DrawingContext context, double size)
+    {
         if (!string.IsNullOrEmpty(Glyph))
         {
             var typeface = new Typeface(
@@ -364,10 +464,10 @@ public partial class WidgetIconPresenter : UserControl
             return;
         }
 
-        if (Stroke)
+        if (Stroke || IsOutline)
         {
             var scale = Math.Min(size / bounds.Width, size / bounds.Height);
-            var units = double.IsFinite(StrokeUnits) && StrokeUnits > 0 ? StrokeUnits : DefaultStrokeUnits;
+            var units = EffectiveStrokeUnits;
 
             // Path.StrokeThickness is applied after the uniform stretch, so convert the requested
             // output width back into the geometry's pre-transform units.
@@ -421,8 +521,9 @@ public partial class WidgetIconPresenter : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // A control that was unloaded had its pattern cache cleared; rebuild it for the live theme.
-        if (DotIcons)
+        // A control that was unloaded had its pattern cache cleared; rebuild it for the live theme
+        // or for the dots icon pack.
+        if (DotIcons || IconUseDots)
         {
             UpdateVisual();
         }
