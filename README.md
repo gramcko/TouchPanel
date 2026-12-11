@@ -34,7 +34,7 @@ Latest release: [github.com/gramcko/TouchPanel/releases](https://github.com/gram
 - **Actions**: launch programs; send key combinations (e.g. `Alt+A`); media keys; volume; mute; run a hotkey.
 - **Global hotkeys** that fire while a game has focus and do not steal focus.
 - **Live telemetry** at ~1 Hz (CPU/GPU/RAM/disk/network, temperatures and fan speeds via LibreHardwareMonitor — optional), with a configurable polling interval.
-- **Themes** (dark / light / high-contrast / midnight / nord / OLED / Nothing dark `nothing` / Nothing light `nothingLight`) plus accent colour and icon packs, with per-widget appearance overrides and app-wide themed scrollbars. The Nothing themes embed Space Grotesk, Space Mono, and Doto Rounded (SIL OFL) and render widget icons and clock digits as circular-dot matrices; the other themes keep the system UI font and smooth icons.
+- **Themes** (dark / light / high-contrast / midnight / nord / OLED / Nothing dark `nothing` / Nothing light `nothingLight`) plus accent colour and icon packs (`default`, `filled`, `outline`, `duotone`, `dots`), with per-widget appearance overrides and app-wide themed scrollbars. Icon packs also restyle brand and line-art icons: `outline` draws them hollow, `duotone` mutes them, and `default`/`filled` keep them solid. The Nothing themes embed Space Grotesk, Space Mono, and Doto Rounded (SIL OFL) and render widget icons and clock digits as circular-dot matrices; the other themes keep the system UI font and smooth icons.
 - **Edit mode**: add/remove/duplicate widgets, move/resize, property and action editors with executable browse, grid snap with alignment guides, and undo/redo for widget edits; the bottom edit sheet rises from the screen edge when you enter edit mode, and the property panel slides in from the right when you select a widget.
 - **Collapsible edit menu**: a centered pull tab above the toolbar hides or shows the whole edit strip with a short height + fade animation, so the page stays fully visible while editing.
 - **Edit-mode keyboard focus**: the panel takes keyboard focus only while editing, so labels, values, and paths can be typed in; leaving edit mode returns focus to the window you came from, and normal mode still never activates or steals focus.
@@ -193,7 +193,7 @@ Each widget binds to exactly one action:
 
 ### About and updates
 
-Tray **About TouchPanel…** opens a themed window with the app name, the running version (`1.0.6` today), a one-line description, links to the GitHub repository and releases, and a **Check for updates** button.
+Tray **About TouchPanel…** opens a themed window with the app name, the running version (`1.0.7` today), a one-line description, links to the GitHub repository and releases, and a **Check for updates** button.
 
 - The check is **manual only** — never on startup and no background polling. It queries the latest GitHub release over HTTPS with a 10 s timeout and a bounded response, then compares the tag with the running version.
 - It reports **Update available: vX** (with an **Open release** link) or **You're up to date**, and shows a neutral **Couldn't check for updates** when offline, when there are no releases, or on error. It never downloads or installs anything.
@@ -213,7 +213,7 @@ Clocks choose a **Digital** or **Analog** style. Digital shows circular-dot digi
 
 ### Appearance
 
-Choose a theme (dark / light / high-contrast / midnight / nord / OLED / Nothing dark `nothing` / Nothing light `nothingLight`), an accent colour, and an icon pack (default / filled / outline / duotone) app-wide in **Settings… → Appearance**, with per-widget appearance overrides on top. Scrollbars are themed app-wide to match the active theme, with visible thumbs sized for touch. The two Nothing themes bundle Space Grotesk, Space Mono, and Doto Rounded (SIL OFL; see `TouchPanel/Fonts/README.md`) and switch widget icons and clock digits to circular-dot matrices; every other theme keeps the system UI font and the smooth icon. Under Nothing, widget icons (glyph, filled brand, and stroked line art alike) render as an 11×11 dot-matrix version of the same icon with coverage-scaled dots, and the clock's digits and drawn colon use the same dot grid.
+Choose a theme (dark / light / high-contrast / midnight / nord / OLED / Nothing dark `nothing` / Nothing light `nothingLight`), an accent colour, and an icon pack (default / filled / outline / duotone / dots) app-wide in **Settings… → Appearance**, with per-widget appearance overrides on top. Scrollbars are themed app-wide to match the active theme, with visible thumbs sized for touch. The two Nothing themes bundle Space Grotesk, Space Mono, and Doto Rounded (SIL OFL; see `TouchPanel/Fonts/README.md`) and switch widget icons and clock digits to circular-dot matrices; every other theme keeps the system UI font and the smooth icon. Under Nothing, or with the `dots` pack in any theme, widget icons (glyph, filled brand, and stroked line art alike) render as an 11×11 dot-matrix version of the same icon with coverage-scaled dots, and the clock's digits and drawn colon use the same dot grid. The other packs also restyle vector brand and line-art icons: `outline` draws them as hollow outlines and `duotone` mutes them, while `default` and `filled` keep them solid.
 
 ### Configuration and logs
 
